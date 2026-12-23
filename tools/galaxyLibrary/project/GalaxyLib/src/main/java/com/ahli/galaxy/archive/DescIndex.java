@@ -139,6 +139,23 @@ public class DescIndex {
 	}
 	
 	/**
+	 * Moves one layout, its dependencies, and its constants together.
+	 * {@code to} is the index from before the removal, matching the previous insert-after behavior.
+	 */
+	private void moveLayoutEntry(
+			final List<List<String>> dependencies,
+			final List<List<String>> ownConstants,
+			final int from,
+			final int to) {
+		final List<String> layoutDeps = dependencies.remove(from);
+		final Pair<Path, String> pair = fileIntPathList.remove(from);
+		final List<String> constants = ownConstants.remove(from);
+		dependencies.add(to, layoutDeps);
+		fileIntPathList.add(to, pair);
+		ownConstants.add(to, constants);
+	}
+	
+	/**
 	 * Orders layout files in DescIndex.
 	 *
 	 * @throws IOException
@@ -170,7 +187,6 @@ public class DescIndex {
 			for (int i = 0, len = dependencies.size(); i < len; ++i) {
 				
 				final List<String> curLayoutDepList = dependencies.get(i);
-				final Pair<Path, String> pair = fileIntPathList.get(i);
 				
 				for (int j = 0, len2 = curLayoutDepList.size(); j < len2; ++j) {
 					
@@ -223,11 +239,8 @@ public class DescIndex {
 											log.trace(FILE_INT_PATH_LIST, fileIntPathList);
 										}
 										// i's needs to be inserted after i2
-										dependencies.remove(i);
-										fileIntPathList.remove(i);
+										moveLayoutEntry(dependencies, ownConstants, i, i2);
 										i = i2;
-										dependencies.add(i, curLayoutDepList);
-										fileIntPathList.add(i, pair);
 										//constantDefinedBefore = true;
 										if (log.isTraceEnabled()) {
 											log.trace(
@@ -270,7 +283,6 @@ public class DescIndex {
 			for (int i = 0; i < dependencies.size(); ++i) {
 				
 				final List<String> curLayoutDepList = dependencies.get(i);
-				final Pair<Path, String> pair = fileIntPathList.get(i);
 				
 				for (int j = 0; j < curLayoutDepList.size(); ++j) {
 					
@@ -299,11 +311,8 @@ public class DescIndex {
 									log.trace(FILE_INT_PATH_LIST, fileIntPathList);
 								}
 								// i's needs to be inserted after i2
-								dependencies.remove(i);
-								fileIntPathList.remove(i);
+								moveLayoutEntry(dependencies, ownConstants, i, i2);
 								i = i2;
-								dependencies.add(i, curLayoutDepList);
-								fileIntPathList.add(i, pair);
 								insertOccurred = true;
 								if (log.isTraceEnabled()) {
 									log.trace(
