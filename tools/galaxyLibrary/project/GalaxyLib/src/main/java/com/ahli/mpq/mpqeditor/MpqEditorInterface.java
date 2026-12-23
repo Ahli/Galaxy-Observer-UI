@@ -30,11 +30,7 @@ import java.util.stream.Stream;
 public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	private static final String EXECUTING = "executing: {}";
 	private static final String EXECUTION_FINISHED = "execution finished";
-	private static final char QUOTE = '\"';
-	private static final String QUOTESTR = "\"";
 	private static final String MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND = "MpqInterface.MpqEditorNotFound";
-	private static final String CMD = "cmd";
-	private static final String SLASH_C = "/C";
 	private static final Object classWideLock = new Object();
 	private final Path mpqEditorPath;
 	private final Path mpqCachePath;
@@ -246,19 +242,7 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	 */
 	public void newMpq(final String mpqPath, final long maxFileCount)
 			throws InterruptedException, IOException, MpqException {
-		if (isMissingMpqEditor()) {
-			throw new MpqException(String.format(
-					Messages.getString(MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND),
-					mpqEditorPath));
-		}
-		final String[] cmd = new String[] { CMD, SLASH_C,
-				QUOTESTR + QUOTE + mpqEditorPath + QUOTE + " n " + QUOTE + mpqPath + QUOTE + " " + maxFileCount +
-						QUOTE };
-		if (log.isTraceEnabled()) {
-			log.trace(EXECUTING, Arrays.toString(cmd));
-		}
-		Runtime.getRuntime().exec(cmd).waitFor();
-		log.trace(EXECUTION_FINISHED);
+		executeMpqEditor("n", mpqPath, Long.toString(maxFileCount));
 	}
 	
 	/**
@@ -271,19 +255,7 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	 */
 	public void addToMpq(final String mpqPath, final String sourceFilePath, final String targetName)
 			throws InterruptedException, IOException, MpqException {
-		if (isMissingMpqEditor()) {
-			throw new MpqException(String.format(
-					Messages.getString(MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND),
-					mpqEditorPath));
-		}
-		final String[] cmd = new String[] { CMD, SLASH_C,
-				QUOTESTR + QUOTE + mpqEditorPath + QUOTE + " a " + QUOTE + mpqPath + QUOTE + " " + QUOTE +
-						sourceFilePath + QUOTE + " " + QUOTE + targetName + QUOTE + " /r" + QUOTE };
-		if (log.isTraceEnabled()) {
-			log.trace(EXECUTING, Arrays.toString(cmd));
-		}
-		Runtime.getRuntime().exec(cmd).waitFor();
-		log.trace(EXECUTION_FINISHED);
+		executeMpqEditor("a", mpqPath, sourceFilePath, targetName, "/r");
 	}
 	
 	/**
@@ -293,17 +265,31 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	 * @throws MpqException
 	 */
 	public void compactMpq(final String mpqPath) throws InterruptedException, IOException, MpqException {
+		executeMpqEditor("compact", mpqPath);
+	}
+	
+	/**
+	 * Executes MPQEditor.exe directly without spawning a shell wrapper.
+	 *
+	 * @param args
+	 * 		arguments to pass to MPQEditor.exe
+	 * @throws InterruptedException
+	 * @throws IOException
+	 * @throws MpqException
+	 */
+	private void executeMpqEditor(final String... args) throws InterruptedException, IOException, MpqException {
 		if (isMissingMpqEditor()) {
 			throw new MpqException(String.format(
 					Messages.getString(MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND),
 					mpqEditorPath));
 		}
-		final String[] cmd = new String[] { CMD, SLASH_C,
-				QUOTESTR + QUOTE + mpqEditorPath + QUOTE + " compact " + QUOTE + mpqPath + QUOTE + QUOTE };
+		final String[] cmd = new String[args.length + 1];
+		cmd[0] = mpqEditorPath.toString();
+		System.arraycopy(args, 0, cmd, 1, args.length);
 		if (log.isTraceEnabled()) {
 			log.trace(EXECUTING, Arrays.toString(cmd));
 		}
-		Runtime.getRuntime().exec(cmd).waitFor();
+		new ProcessBuilder(cmd).start().waitFor();
 		log.trace(EXECUTION_FINISHED);
 	}
 	
@@ -367,19 +353,11 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 			final String fileName,
 			final String targetPath,
 			final boolean inclSubFolders) throws InterruptedException, IOException, MpqException {
-		if (isMissingMpqEditor()) {
-			throw new MpqException(String.format(
-					Messages.getString(MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND),
-					mpqEditorPath));
+		if (inclSubFolders) {
+			executeMpqEditor("e", mpqPath, fileName, targetPath, "/fp");
+		} else {
+			executeMpqEditor("e", mpqPath, fileName, targetPath);
 		}
-		final String[] cmd = new String[] { CMD, SLASH_C,
-				QUOTESTR + QUOTE + mpqEditorPath + QUOTE + " e " + QUOTE + mpqPath + QUOTE + " " + QUOTE + fileName +
-						QUOTE + " " + QUOTE + targetPath + QUOTE + (inclSubFolders ? " /fp" : "") + QUOTE };
-		if (log.isTraceEnabled()) {
-			log.trace(EXECUTING, Arrays.toString(cmd));
-		}
-		Runtime.getRuntime().exec(cmd).waitFor();
-		log.trace(EXECUTION_FINISHED);
 	}
 	
 	/**
