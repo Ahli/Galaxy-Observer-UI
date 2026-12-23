@@ -15,8 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CaseInsensitiveStringHashingStrategyTest {
 	
-	private static final CaseInsensitiveStringHashingStrategy STRATEGY =
-			CaseInsensitiveStringHashingStrategy.INSTANCE;
+	private static final CaseInsensitiveStringHashingStrategy STRATEGY = CaseInsensitiveStringHashingStrategy.INSTANCE;
 	
 	@Test
 	void hashCodeMatchesCaseInsensitively() {
@@ -27,15 +26,9 @@ class CaseInsensitiveStringHashingStrategyTest {
 		assertEquals(
 				STRATEGY.computeHashCode("COLOR_PANELHEADER_01"),
 				STRATEGY.computeHashCode("cOlOr_pAnElHeAdEr_01"));
-		assertEquals(
-				STRATEGY.computeHashCode("ÄÖÜ_Test"),
-				STRATEGY.computeHashCode("äöü_test"));
-		assertEquals(
-				STRATEGY.computeHashCode("\u212A"),
-				STRATEGY.computeHashCode("k"));
-		assertEquals(
-				STRATEGY.computeHashCode("\u212A"),
-				STRATEGY.computeHashCode("K"));
+		assertEquals(STRATEGY.computeHashCode("ÄÖÜ_Test"), STRATEGY.computeHashCode("äöü_test"));
+		assertEquals(STRATEGY.computeHashCode("\u212A"), STRATEGY.computeHashCode("k"));
+		assertEquals(STRATEGY.computeHashCode("\u212A"), STRATEGY.computeHashCode("K"));
 	}
 	
 	@Test

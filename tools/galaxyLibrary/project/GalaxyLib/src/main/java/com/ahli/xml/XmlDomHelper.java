@@ -78,7 +78,8 @@ public final class XmlDomHelper {
 	 * 		if the safe configuration is invalid
 	 */
 	public static DocumentBuilder buildSecureDocumentBuilder(
-			final boolean useSilentErrorHandler, final boolean ignoreComments) throws ParserConfigurationException {
+			final boolean useSilentErrorHandler,
+			final boolean ignoreComments) throws ParserConfigurationException {
 		// according to https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html#jaxp-documentbuilderfactory-saxparserfactory-and-dom4j
 		final DocumentBuilderFactory dbFac = DocumentBuilderFactory.newInstance();
 		dbFac.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);

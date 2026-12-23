@@ -49,7 +49,8 @@ public final class DescIndexReader {
 		// must be in a DataComponent node
 		final NodeList nodeList = doc.getElementsByTagName("*");
 		final int nodeListLength = nodeList.getLength();
-		final LayoutPathData result = new LayoutPathData(new ArrayList<>(nodeListLength),
+		final LayoutPathData result = new LayoutPathData(
+				new ArrayList<>(nodeListLength),
 				new ArrayList<>(nodeListLength),
 				new ArrayList<>(nodeListLength));
 		for (int i = 0; i < nodeListLength; ++i) {

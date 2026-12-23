@@ -38,12 +38,14 @@ public class ReferenceValidator {
 	}
 	
 	private static void validate(
-			final UIAnimation element, final UIController controller, final String frame, final ValidatorData data) {
+			final UIAnimation element,
+			final UIController controller,
+			final String frame,
+			final ValidatorData data) {
 		// TODO implement
 	}
 	
-	private static void validate(
-			final UIFrame element, final UIAnchorSide anchorSide, final ValidatorData data) {
+	private static void validate(final UIFrame element, final UIAnchorSide anchorSide, final ValidatorData data) {
 		validate(element, element.getAnchorRelative(anchorSide), data);
 	}
 	

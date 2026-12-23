@@ -55,16 +55,6 @@ public interface UICatalog extends DeepCopyable {
 	String getConstantValue(String constantRef, String raceId, boolean isDevLayout, String consoleSkinId);
 	
 	/**
-	 * @return the templates
-	 */
-	List<UITemplate> getTemplates();
-	
-	/**
-	 * @return the blizzOnlyTemplates
-	 */
-	List<UITemplate> getBlizzOnlyTemplates();
-	
-	/**
 	 * @return the constants
 	 */
 	Collection<UIConstant> getConstants();
@@ -121,6 +111,21 @@ public interface UICatalog extends DeepCopyable {
 		return findTemplatesByFileName(getTemplates(), fileName);
 	}
 	
+	private static List<UITemplate> findTemplatesByFileName(final List<UITemplate> source, final String fileName) {
+		final List<UITemplate> result = new ArrayList<>();
+		for (final UITemplate template : source) {
+			if (template.getFileName().equalsIgnoreCase(fileName)) {
+				result.add(template);
+			}
+		}
+		return result;
+	}
+	
+	/**
+	 * @return the templates
+	 */
+	List<UITemplate> getTemplates();
+	
 	/**
 	 * Returns all Blizz-only templates registered under the given layout file name (case-insensitive).
 	 *
@@ -132,16 +137,10 @@ public interface UICatalog extends DeepCopyable {
 		return findTemplatesByFileName(getBlizzOnlyTemplates(), fileName);
 	}
 	
-	private static List<UITemplate> findTemplatesByFileName(
-			final List<UITemplate> source, final String fileName) {
-		final List<UITemplate> result = new ArrayList<>();
-		for (final UITemplate template : source) {
-			if (template.getFileName().equalsIgnoreCase(fileName)) {
-				result.add(template);
-			}
-		}
-		return result;
-	}
+	/**
+	 * @return the blizzOnlyTemplates
+	 */
+	List<UITemplate> getBlizzOnlyTemplates();
 	
 	/**
 	 * Post process the parsed UICatalog.

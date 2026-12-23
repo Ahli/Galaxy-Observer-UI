@@ -139,23 +139,6 @@ public class DescIndex {
 	}
 	
 	/**
-	 * Moves one layout, its dependencies, and its constants together.
-	 * {@code to} is the index from before the removal, matching the previous insert-after behavior.
-	 */
-	private void moveLayoutEntry(
-			final List<List<String>> dependencies,
-			final List<List<String>> ownConstants,
-			final int from,
-			final int to) {
-		final List<String> layoutDeps = dependencies.remove(from);
-		final Pair<Path, String> pair = fileIntPathList.remove(from);
-		final List<String> constants = ownConstants.remove(from);
-		dependencies.add(to, layoutDeps);
-		fileIntPathList.add(to, pair);
-		ownConstants.add(to, constants);
-	}
-	
-	/**
 	 * Orders layout files in DescIndex.
 	 *
 	 * @throws IOException
@@ -353,6 +336,23 @@ public class DescIndex {
 		// im eigenen (#abc oder ##abc)
 		// 2. layouts anordnen, sodass keine Abhaengigkeit mehr vorhanden sind
 		
+	}
+	
+	/**
+	 * Moves one layout, its dependencies, and its constants together. {@code to} is the index from before the removal,
+	 * matching the previous insert-after behavior.
+	 */
+	private void moveLayoutEntry(
+			final List<List<String>> dependencies,
+			final List<List<String>> ownConstants,
+			final int from,
+			final int to) {
+		final List<String> layoutDeps = dependencies.remove(from);
+		final Pair<Path, String> pair = fileIntPathList.remove(from);
+		final List<String> constants = ownConstants.remove(from);
+		dependencies.add(to, layoutDeps);
+		fileIntPathList.add(to, pair);
+		ownConstants.add(to, constants);
 	}
 	
 }

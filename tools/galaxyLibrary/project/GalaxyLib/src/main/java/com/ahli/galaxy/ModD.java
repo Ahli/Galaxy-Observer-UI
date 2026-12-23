@@ -49,7 +49,8 @@ public class ModD {
 	
 	@Override
 	public final int hashCode() {
-		return Objects.hash(game,
+		return Objects.hash(
+				game,
 				sourceDirectory,
 				mpqCacheDirectory,
 				targetFile,

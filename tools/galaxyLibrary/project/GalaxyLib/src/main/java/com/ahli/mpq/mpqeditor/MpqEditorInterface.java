@@ -51,6 +51,52 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	}
 	
 	/**
+	 * Returns path with suffix via changing file name.
+	 *
+	 * @param targetFile
+	 * @return
+	 */
+	private static Path getPathWithUnprotectedSuffix(final Path targetFile) {
+		final String path = targetFile.toString();
+		final int i = path.lastIndexOf('.');
+		return Path.of(path.substring(0, i < 0 ? path.length() : i) + "_unprtctd" + (i < 0 ? "" : path.substring(i)));
+	}
+	
+	/**
+	 * Deletes a file of the specified path.
+	 *
+	 * @param path
+	 * 		file path
+	 * @throws MpqException
+	 * 		if file does not exist, is not a file or the file could not be deleted
+	 */
+	private static void deleteFile(final Path path) throws MpqException {
+		if (Files.exists(path)) {
+			if (Files.isRegularFile(path)) {
+				if (Files.isWritable(path)) {
+					try {
+						Files.delete(path);
+					} catch (final IOException e) {
+						log.error("ERROR: Could not delete file '{}'.", path, e);
+						throw new MpqException(
+								String.format(
+										Messages.getString("MpqInterface.CouldNotOverwriteFile"),
+										path), e);
+					}
+				} else {
+					throw new MpqException(String.format(
+							"ERROR: Could not delete file '%s'. It might be used by another process.",
+							path));
+				}
+			} else {
+				throw new MpqException(String.format(
+						"ERROR: Could not delete file '%s'. A directory with the same name exists.",
+						path));
+			}
+		}
+	}
+	
+	/**
 	 * Returns a cloned instance of this.
 	 */
 	@Override
@@ -139,68 +185,6 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	}
 	
 	/**
-	 * Returns the file count in a folder including all subfolders.
-	 *
-	 * @param path
-	 * @return
-	 * @throws IOException
-	 */
-	public static int getFileCountInFolder(final Path path) throws IOException {
-		if (!Files.exists(path)) {
-			return 0;
-		}
-		final FileCountingVisitor fileVisitor = new FileCountingVisitor();
-		Files.walkFileTree(path, fileVisitor);
-		return fileVisitor.getCount();
-	}
-	
-	/**
-	 * Returns path with suffix via changing file name.
-	 *
-	 * @param targetFile
-	 * @return
-	 */
-	private static Path getPathWithUnprotectedSuffix(final Path targetFile) {
-		final String path = targetFile.toString();
-		final int i = path.lastIndexOf('.');
-		return Path.of(path.substring(0, i < 0 ? path.length() : i) + "_unprtctd" + (i < 0 ? "" : path.substring(i)));
-	}
-	
-	/**
-	 * Deletes a file of the specified path.
-	 *
-	 * @param path
-	 * 		file path
-	 * @throws MpqException
-	 * 		if file does not exist, is not a file or the file could not be deleted
-	 */
-	private static void deleteFile(final Path path) throws MpqException {
-		if (Files.exists(path)) {
-			if (Files.isRegularFile(path)) {
-				if (Files.isWritable(path)) {
-					try {
-						Files.delete(path);
-					} catch (final IOException e) {
-						log.error("ERROR: Could not delete file '{}'.", path, e);
-						throw new MpqException(
-								String.format(
-										Messages.getString("MpqInterface.CouldNotOverwriteFile"),
-										path), e);
-					}
-				} else {
-					throw new MpqException(String.format(
-							"ERROR: Could not delete file '%s'. It might be used by another process.",
-							path));
-				}
-			} else {
-				throw new MpqException(String.format(
-						"ERROR: Could not delete file '%s'. A directory with the same name exists.",
-						path));
-			}
-		}
-	}
-	
-	/**
 	 * @param compressMpq
 	 * @param absolutePath
 	 * @param fileCount
@@ -266,40 +250,6 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	 */
 	public void compactMpq(final String mpqPath) throws InterruptedException, IOException, MpqException {
 		executeMpqEditor("compact", mpqPath);
-	}
-	
-	/**
-	 * Executes MPQEditor.exe directly without spawning a shell wrapper.
-	 *
-	 * @param args
-	 * 		arguments to pass to MPQEditor.exe
-	 * @throws InterruptedException
-	 * @throws IOException
-	 * @throws MpqException
-	 */
-	private void executeMpqEditor(final String... args) throws InterruptedException, IOException, MpqException {
-		if (isMissingMpqEditor()) {
-			throw new MpqException(String.format(
-					Messages.getString(MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND),
-					mpqEditorPath));
-		}
-		final String[] cmd = new String[args.length + 1];
-		cmd[0] = mpqEditorPath.toString();
-		System.arraycopy(args, 0, cmd, 1, args.length);
-		if (log.isTraceEnabled()) {
-			log.trace(EXECUTING, Arrays.toString(cmd));
-		}
-		new ProcessBuilder(cmd).start().waitFor();
-		log.trace(EXECUTION_FINISHED);
-	}
-	
-	/**
-	 * Verifies the existence of the MPQEditor.exe at the stored file path.
-	 *
-	 * @return
-	 */
-	private boolean isMissingMpqEditor() {
-		return !Files.isExecutable(mpqEditorPath);
 	}
 	
 	/**
@@ -381,6 +331,22 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	}
 	
 	/**
+	 * Returns the file count in a folder including all subfolders.
+	 *
+	 * @param path
+	 * @return
+	 * @throws IOException
+	 */
+	public static int getFileCountInFolder(final Path path) throws IOException {
+		if (!Files.exists(path)) {
+			return 0;
+		}
+		final FileCountingVisitor fileVisitor = new FileCountingVisitor();
+		Files.walkFileTree(path, fileVisitor);
+		return fileVisitor.getCount();
+	}
+	
+	/**
 	 * @param path
 	 * @return
 	 */
@@ -393,6 +359,40 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 		} else {
 			Files.delete(path);
 		}
+	}
+	
+	/**
+	 * Executes MPQEditor.exe directly without spawning a shell wrapper.
+	 *
+	 * @param args
+	 * 		arguments to pass to MPQEditor.exe
+	 * @throws InterruptedException
+	 * @throws IOException
+	 * @throws MpqException
+	 */
+	private void executeMpqEditor(final String... args) throws InterruptedException, IOException, MpqException {
+		if (isMissingMpqEditor()) {
+			throw new MpqException(String.format(
+					Messages.getString(MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND),
+					mpqEditorPath));
+		}
+		final String[] cmd = new String[args.length + 1];
+		cmd[0] = mpqEditorPath.toString();
+		System.arraycopy(args, 0, cmd, 1, args.length);
+		if (log.isTraceEnabled()) {
+			log.trace(EXECUTING, Arrays.toString(cmd));
+		}
+		new ProcessBuilder(cmd).start().waitFor();
+		log.trace(EXECUTION_FINISHED);
+	}
+	
+	/**
+	 * Verifies the existence of the MPQEditor.exe at the stored file path.
+	 *
+	 * @return
+	 */
+	private boolean isMissingMpqEditor() {
+		return !Files.isExecutable(mpqEditorPath);
 	}
 	
 	//	/**
