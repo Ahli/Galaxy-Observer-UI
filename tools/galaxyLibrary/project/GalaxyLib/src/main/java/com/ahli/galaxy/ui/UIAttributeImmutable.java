@@ -141,6 +141,6 @@ public class UIAttributeImmutable extends UIElementAbstract implements UIAttribu
 	}
 	
 	private int calcHashCode() {
-		return Objects.hash(super.hashCode(), keyValueList);
+		return 31 * super.hashCode() + Objects.hashCode(keyValueList);
 	}
 }

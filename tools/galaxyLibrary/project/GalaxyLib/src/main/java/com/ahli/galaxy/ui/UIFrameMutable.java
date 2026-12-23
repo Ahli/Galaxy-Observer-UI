@@ -323,8 +323,10 @@ public class UIFrameMutable extends UIElementAbstract implements UIFrame {
 	
 	@Override
 	public final int hashCode() {
-		@SuppressWarnings("ObjectInstantiationInEqualsHashCode")
-		int result = Objects.hash(super.hashCode(), attributes, type, children);
+		int result = super.hashCode();
+		result = 31 * result + Objects.hashCode(attributes);
+		result = 31 * result + Objects.hashCode(type);
+		result = 31 * result + Objects.hashCode(children);
 		result = 31 * result + Arrays.hashCode(pos);
 		result = 31 * result + Arrays.hashCode(offset);
 		result = 31 * result + Arrays.hashCode(relative);

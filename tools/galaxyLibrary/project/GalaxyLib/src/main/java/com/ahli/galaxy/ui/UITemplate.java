@@ -73,7 +73,9 @@ public class UITemplate implements DeepCopyable {
 	
 	@Override
 	public final int hashCode() {
-		//noinspection ObjectInstantiationInEqualsHashCode
-		return Objects.hash(fileName, element, isLocked);
+		int result = Objects.hashCode(fileName);
+		result = 31 * result + Objects.hashCode(element);
+		result = 31 * result + Boolean.hashCode(isLocked);
+		return result;
 	}
 }

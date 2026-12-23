@@ -178,7 +178,11 @@ public class UIAnimationMutable extends UIElementAbstract implements UIAnimation
 	
 	@Override
 	public final int hashCode() {
-		//noinspection ObjectInstantiationInEqualsHashCode
-		return Objects.hash(super.hashCode(), controllers, events, nextEventsAdditionShouldOverride, driver);
+		int result = super.hashCode();
+		result = 31 * result + Objects.hashCode(controllers);
+		result = 31 * result + Objects.hashCode(events);
+		result = 31 * result + Boolean.hashCode(nextEventsAdditionShouldOverride);
+		result = 31 * result + Objects.hashCode(driver);
+		return result;
 	}
 }

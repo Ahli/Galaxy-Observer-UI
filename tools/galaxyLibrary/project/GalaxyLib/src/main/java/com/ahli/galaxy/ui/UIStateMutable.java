@@ -151,11 +151,11 @@ public class UIStateMutable extends UIElementAbstract implements UIState {
 	
 	@Override
 	public final int hashCode() {
-		//noinspection ObjectInstantiationInEqualsHashCode
-		return Objects.hash(super.hashCode(),
-				whens,
-				actions,
-				nextAdditionShouldOverrideWhens,
-				nextAdditionShouldOverrideActions);
+		int result = super.hashCode();
+		result = 31 * result + Objects.hashCode(whens);
+		result = 31 * result + Objects.hashCode(actions);
+		result = 31 * result + Boolean.hashCode(nextAdditionShouldOverrideWhens);
+		result = 31 * result + Boolean.hashCode(nextAdditionShouldOverrideActions);
+		return result;
 	}
 }

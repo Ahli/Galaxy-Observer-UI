@@ -137,7 +137,9 @@ public class UIStateGroupMutable extends UIElementAbstract implements UIStateGro
 	
 	@Override
 	public final int hashCode() {
-		//noinspection ObjectInstantiationInEqualsHashCode
-		return Objects.hash(super.hashCode(), defaultState, states);
+		int result = super.hashCode();
+		result = 31 * result + Objects.hashCode(defaultState);
+		result = 31 * result + Objects.hashCode(states);
+		return result;
 	}
 }

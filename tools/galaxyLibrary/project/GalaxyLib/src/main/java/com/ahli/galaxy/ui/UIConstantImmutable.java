@@ -118,6 +118,6 @@ public class UIConstantImmutable extends UIElementAbstract implements UIConstant
 	}
 	
 	private int calcHashCode() {
-		return Objects.hash(super.hashCode(), value);
+		return 31 * super.hashCode() + Objects.hashCode(value);
 	}
 }

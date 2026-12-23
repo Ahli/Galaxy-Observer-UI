@@ -174,7 +174,11 @@ public class UIControllerMutable extends UIElementAbstract implements UIControll
 	
 	@Override
 	public final int hashCode() {
-		//noinspection ObjectInstantiationInEqualsHashCode
-		return Objects.hash(super.hashCode(), attributesKeyValueList, keys, nextAdditionShouldOverride, nameIsImplicit);
+		int result = super.hashCode();
+		result = 31 * result + Objects.hashCode(attributesKeyValueList);
+		result = 31 * result + Objects.hashCode(keys);
+		result = 31 * result + Boolean.hashCode(nextAdditionShouldOverride);
+		result = 31 * result + Boolean.hashCode(nameIsImplicit);
+		return result;
 	}
 }
