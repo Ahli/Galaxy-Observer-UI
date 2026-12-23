@@ -94,11 +94,12 @@ public class UIControllerMutable extends UIElementAbstract implements UIControll
 			}
 		}
 		if (i >= len) {
-			// not found
+			// not found => add key & value
 			attributesKeyValueList.add(StringInterner.intern(key));
 			attributesKeyValueList.add(StringInterner.intern(value));
 		} else {
-			attributesKeyValueList.set(i, StringInterner.intern(value));
+			// override value
+			attributesKeyValueList.set(i + 1, StringInterner.intern(value));
 		}
 	}
 	
