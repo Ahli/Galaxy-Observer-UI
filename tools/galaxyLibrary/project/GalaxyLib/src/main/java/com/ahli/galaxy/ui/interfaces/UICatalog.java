@@ -13,6 +13,8 @@ import org.xml.sax.SAXException;
 import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -65,12 +67,12 @@ public interface UICatalog extends DeepCopyable {
 	/**
 	 * @return the constants
 	 */
-	List<UIConstant> getConstants();
+	Collection<UIConstant> getConstants();
 	
 	/**
 	 * @return the blizzOnlyConstants
 	 */
-	List<UIConstant> getBlizzOnlyConstants();
+	Collection<UIConstant> getBlizzOnlyConstants();
 	
 	/**
 	 * @return Mapping of the UIFrame handles
@@ -107,6 +109,39 @@ public interface UICatalog extends DeepCopyable {
 			DeduplicationIntensity deduplicationAllowed);
 	
 	UITemplate[] getTemplatesOfPath(String file);
+	
+	/**
+	 * Returns all non-Blizz-only templates registered under the given layout file name (case-insensitive).
+	 *
+	 * @param fileName
+	 * 		layout file name without extension
+	 * @return matching templates (never null)
+	 */
+	default List<UITemplate> getTemplatesByFileName(final String fileName) {
+		return findTemplatesByFileName(getTemplates(), fileName);
+	}
+	
+	/**
+	 * Returns all Blizz-only templates registered under the given layout file name (case-insensitive).
+	 *
+	 * @param fileName
+	 * 		layout file name without extension
+	 * @return matching Blizz-only templates (never null)
+	 */
+	default List<UITemplate> getBlizzOnlyTemplatesByFileName(final String fileName) {
+		return findTemplatesByFileName(getBlizzOnlyTemplates(), fileName);
+	}
+	
+	private static List<UITemplate> findTemplatesByFileName(
+			final List<UITemplate> source, final String fileName) {
+		final List<UITemplate> result = new ArrayList<>();
+		for (final UITemplate template : source) {
+			if (template.getFileName().equalsIgnoreCase(fileName)) {
+				result.add(template);
+			}
+		}
+		return result;
+	}
 	
 	/**
 	 * Post process the parsed UICatalog.

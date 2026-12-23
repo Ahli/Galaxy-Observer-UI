@@ -3,6 +3,7 @@
 
 package com.ahli.interfacebuilder.integration.kryo;
 
+import com.ahli.galaxy.ui.CaseInsensitiveStringHashingStrategy;
 import com.ahli.galaxy.ui.UIAnimationMutable;
 import com.ahli.galaxy.ui.UIAttributeImmutable;
 import com.ahli.galaxy.ui.UICatalogImpl;
@@ -19,9 +20,11 @@ import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.KryoException;
 import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
+import com.esotericsoftware.kryo.serializers.ExternalizableSerializer;
 import com.esotericsoftware.kryo.util.HashMapReferenceResolver;
 import com.esotericsoftware.kryo.util.ListReferenceResolver;
 import org.eclipse.collections.impl.map.mutable.UnifiedMap;
+import org.eclipse.collections.impl.map.strategy.mutable.UnifiedMapWithHashingStrategy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -61,6 +64,8 @@ public class KryoService {
 		kryo.register(byte[].class, 22);
 		kryo.register(UnifiedMap.class, 23);
 		kryo.register(String.class, new KryoInternStringSerializer(), 24);
+		kryo.register(UnifiedMapWithHashingStrategy.class, new ExternalizableSerializer(), 25);
+		kryo.register(CaseInsensitiveStringHashingStrategy.class, 26);
 		kryo.setRegistrationRequired(true);
 		return kryo;
 	}

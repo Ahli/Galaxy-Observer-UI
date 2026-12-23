@@ -884,10 +884,12 @@ public class UICatalogParser implements ParsedXmlConsumer {
 		
 		// 1. check templates
 		UIElement templateInstance =
-				!catalog.getTemplates().isEmpty() ? findTemplateFromList(catalog.getTemplates(), fileName, path) : null;
+				!catalog.getTemplates().isEmpty() ?
+						findTemplateFromList(catalog.getTemplatesByFileName(fileName), fileName, path) : null;
 		if (templateInstance == null && !catalog.getBlizzOnlyTemplates().isEmpty()) {
 			// 2. if fail -> check dev templates
-			templateInstance = findTemplateFromList(catalog.getBlizzOnlyTemplates(), fileName, path);
+			templateInstance =
+					findTemplateFromList(catalog.getBlizzOnlyTemplatesByFileName(fileName), fileName, path);
 		}
 		//		if (templateInstance == null && !newTemplatesOfCurFile.isEmpty()) {
 		//			// 3. if fail -> check templates of current file // TODO is this a thing?
@@ -930,13 +932,17 @@ public class UICatalogParser implements ParsedXmlConsumer {
 				}
 				String replacedFileName = mapping.right() + "/" + newPath;
 				
-				var templateInstance = findTemplateFromList(catalog.getTemplates(), replacedFileName, newPath);
+				var templateInstance =
+						findTemplateFromList(
+								catalog.getTemplatesByFileName(replacedFileName), replacedFileName, newPath);
 				if (templateInstance != null) {
 					log.info("Found template of edited! {}", templateInstance);
 					return templateInstance;
 				}
 				
-				templateInstance = findTemplateFromList(catalog.getBlizzOnlyTemplates(), replacedFileName, newPath);
+				templateInstance =
+						findTemplateFromList(
+								catalog.getBlizzOnlyTemplatesByFileName(replacedFileName), replacedFileName, newPath);
 				if (templateInstance != null) {
 					log.info("Found template of edited! {}", templateInstance);
 					return templateInstance;
@@ -963,12 +969,15 @@ public class UICatalogParser implements ParsedXmlConsumer {
 		final String fileName = path.substring(0, seperatorIndex);
 		
 		// 1. check templates
-		UIElement templateInstance = instanciateTemplateFromList(catalog.getTemplates(), fileName, path, newName);
+		UIElement templateInstance =
+				instanciateTemplateFromList(catalog.getTemplatesByFileName(fileName), fileName, path, newName);
 		if (templateInstance != null) {
 			return templateInstance;
 		} else {
 			// 2. if fail -> check dev templates
-			templateInstance = instanciateTemplateFromList(catalog.getBlizzOnlyTemplates(), fileName, path, newName);
+			templateInstance =
+					instanciateTemplateFromList(
+							catalog.getBlizzOnlyTemplatesByFileName(fileName), fileName, path, newName);
 			if (templateInstance != null) {
 				if (!curIsDevLayout) {
 					log.error(
