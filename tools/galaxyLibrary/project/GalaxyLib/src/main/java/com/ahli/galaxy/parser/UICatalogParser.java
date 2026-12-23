@@ -37,7 +37,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -81,7 +80,7 @@ public class UICatalogParser implements ParsedXmlConsumer {
 	private final List<UIState> statesToClose;
 	private final IntArrayList statesToCloseLevel;
 	private final List<UITemplate> newTemplatesOfCurFile;
-	private final Map<UIElement, UIElement> addedFinalElements;
+	private final UnifiedMap<UIElement, UIElement> addedFinalElements;
 	private final DeduplicationIntensity deduplicationIntensity;
 	private final boolean deduplicateDuringParsing;
 	private final boolean deduplicatePostProcessing;
@@ -712,12 +711,10 @@ public class UICatalogParser implements ParsedXmlConsumer {
 					UIConstant newElemUiConstant = new UIConstantImmutable(name, val);
 					newElem = newElemUiConstant;
 					if (deduplicateDuringParsing) {
-						final UIElement refToDuplicate = addedFinalElements.get(newElem);
-						if (refToDuplicate != null) {
+						final UIElement refToDuplicate = addedFinalElements.getIfAbsentPut(newElem, newElem);
+						if (refToDuplicate != newElem) {
 							newElemUiConstant = (UIConstant) refToDuplicate;
 							++constantDeduplications;
-						} else {
-							addedFinalElements.put(newElem, newElem);
 						}
 					}
 					catalog.addConstant(newElemUiConstant, curIsDevLayout);
@@ -776,13 +773,11 @@ public class UICatalogParser implements ParsedXmlConsumer {
 					UIAttribute newElemUiAttr = new UIAttributeImmutable(tagName, attributeKeyValueList);
 					newElem = newElemUiAttr;
 					if (deduplicateDuringParsing) {
-						final UIElement refToDuplicate = addedFinalElements.get(newElem);
-						if (refToDuplicate != null) {
+						final UIElement refToDuplicate = addedFinalElements.getIfAbsentPut(newElem, newElem);
+						if (refToDuplicate != newElem) {
 							newElem = refToDuplicate;
 							newElemUiAttr = (UIAttribute) newElem;
 							++attributeDeduplications;
-						} else {
-							addedFinalElements.put(newElem, newElem);
 						}
 					}
 					
@@ -1141,16 +1136,13 @@ public class UICatalogParser implements ParsedXmlConsumer {
 		if (childrenRaw != null) {
 			for (int i = 0, len = childrenRaw.size(); i < len; ++i) {
 				final UIElement child = childrenRaw.get(i);
-				final UIElement duplicate = addedFinalElements.get(child);
-				if (duplicate != null && child != duplicate) {
+				final UIElement duplicate = addedFinalElements.getIfAbsentPut(child, child);
+				if (child != duplicate) {
 					// replace in parent
 					childrenRaw.set(i, duplicate);
 					++postProcessDeduplications;
 				} else {
 					deduplicate(child);
-					if (duplicate == null) {
-						addedFinalElements.put(child, child);
-					}
 				}
 			}
 		}
@@ -1165,8 +1157,8 @@ public class UICatalogParser implements ParsedXmlConsumer {
 	private void deduplicate(final List<UIElement> controllers) {
 		for (int i = 0, len = controllers.size(); i < len; ++i) {
 			final UIElement controller = controllers.get(i);
-			final UIElement duplicate = addedFinalElements.putIfAbsent(controller, controller);
-			if (duplicate != null && controller != duplicate) {
+			final UIElement duplicate = addedFinalElements.getIfAbsentPut(controller, controller);
+			if (controller != duplicate) {
 				// replace in parent
 				controllers.set(i, duplicate);
 				++postProcessDeduplications;
@@ -1185,16 +1177,13 @@ public class UICatalogParser implements ParsedXmlConsumer {
 	private void deduplicate(final UITemplate template) {
 		//		log.trace("deduplicating: {}", template);
 		final UIElement elem = template.getElement();
-		final UIElement duplicate = addedFinalElements.get(elem);
-		if (duplicate != null && elem != duplicate) {
+		final UIElement duplicate = addedFinalElements.getIfAbsentPut(elem, elem);
+		if (elem != duplicate) {
 			// replace in parent
 			template.setElement(duplicate);
 			++postProcessDeduplications;
 		} else {
 			deduplicate(elem);
-			if (duplicate == null) {
-				addedFinalElements.put(elem, elem);
-			}
 		}
 	}
 	
