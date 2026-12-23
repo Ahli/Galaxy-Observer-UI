@@ -39,6 +39,7 @@ public class UIControllerMutable extends UIElementAbstract implements UIControll
 		super(name);
 		attributesKeyValueList = new ArrayList<>(0);
 		keys = new ArrayList<>(0);
+		nameIsImplicit = name == null;
 	}
 	
 	/**
@@ -50,6 +51,7 @@ public class UIControllerMutable extends UIElementAbstract implements UIControll
 		super(name);
 		attributesKeyValueList = new ArrayList<>(attributesCapacity);
 		keys = new ArrayList<>(keysCapacity);
+		nameIsImplicit = name == null;
 	}
 	
 	/**
