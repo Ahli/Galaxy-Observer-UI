@@ -462,7 +462,6 @@ public class UICatalogParser implements ParsedXmlConsumer {
 				state.setNextAdditionShouldOverrideWhens(true);
 				statesToClose.remove(i);
 				statesToCloseLevel.remove(i);
-				--i;
 			}
 		}
 		
@@ -878,13 +877,11 @@ public class UICatalogParser implements ParsedXmlConsumer {
 		final String fileName = path.substring(0, separatorIndex);
 		
 		// 1. check templates
-		UIElement templateInstance =
-				!catalog.getTemplates().isEmpty() ?
-						findTemplateFromList(catalog.getTemplatesByFileName(fileName), fileName, path) : null;
+		UIElement templateInstance = !catalog.getTemplates().isEmpty() ?
+				findTemplateFromList(catalog.getTemplatesByFileName(fileName), fileName, path) : null;
 		if (templateInstance == null && !catalog.getBlizzOnlyTemplates().isEmpty()) {
 			// 2. if fail -> check dev templates
-			templateInstance =
-					findTemplateFromList(catalog.getBlizzOnlyTemplatesByFileName(fileName), fileName, path);
+			templateInstance = findTemplateFromList(catalog.getBlizzOnlyTemplatesByFileName(fileName), fileName, path);
 		}
 		//		if (templateInstance == null && !newTemplatesOfCurFile.isEmpty()) {
 		//			// 3. if fail -> check templates of current file // TODO is this a thing?
@@ -927,17 +924,19 @@ public class UICatalogParser implements ParsedXmlConsumer {
 				}
 				String replacedFileName = mapping.right() + "/" + newPath;
 				
-				var templateInstance =
-						findTemplateFromList(
-								catalog.getTemplatesByFileName(replacedFileName), replacedFileName, newPath);
+				var templateInstance = findTemplateFromList(
+						catalog.getTemplatesByFileName(replacedFileName),
+						replacedFileName,
+						newPath);
 				if (templateInstance != null) {
 					log.info("Found template of edited! {}", templateInstance);
 					return templateInstance;
 				}
 				
-				templateInstance =
-						findTemplateFromList(
-								catalog.getBlizzOnlyTemplatesByFileName(replacedFileName), replacedFileName, newPath);
+				templateInstance = findTemplateFromList(
+						catalog.getBlizzOnlyTemplatesByFileName(replacedFileName),
+						replacedFileName,
+						newPath);
 				if (templateInstance != null) {
 					log.info("Found template of edited! {}", templateInstance);
 					return templateInstance;
@@ -970,9 +969,11 @@ public class UICatalogParser implements ParsedXmlConsumer {
 			return templateInstance;
 		} else {
 			// 2. if fail -> check dev templates
-			templateInstance =
-					instanciateTemplateFromList(
-							catalog.getBlizzOnlyTemplatesByFileName(fileName), fileName, path, newName);
+			templateInstance = instanciateTemplateFromList(
+					catalog.getBlizzOnlyTemplatesByFileName(fileName),
+					fileName,
+					path,
+					newName);
 			if (templateInstance != null) {
 				if (!curIsDevLayout) {
 					log.error(
