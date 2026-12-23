@@ -289,7 +289,8 @@ public class MpqEditorSettingsInterface implements DeepCopyable {
 		if (customRules != null) {
 			clone.customRules = new MpqEditorCompressionRule[customRules.length];
 			for (int i = 0, len = customRules.length; i < len; ++i) {
-				customRules[i] = customRules[i] == null ? null : (MpqEditorCompressionRule) customRules[i].deepCopy();
+				clone.customRules[i] =
+						customRules[i] == null ? null : (MpqEditorCompressionRule) customRules[i].deepCopy();
 			}
 		}
 		clone.compression = compression;
