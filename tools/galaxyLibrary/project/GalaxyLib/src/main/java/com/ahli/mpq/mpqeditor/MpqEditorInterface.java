@@ -29,7 +29,7 @@ import java.util.stream.Stream;
 @Slf4j
 public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	private static final String EXECUTING = "executing: {}";
-	private static final String EXECUTION_FINISHED = "execution finished";
+	private static final String EXECUTION_FINISHED = "execution finished: {}";
 	private static final String MPQ_INTERFACE_MPQ_EDITOR_NOT_FOUND = "MpqInterface.MpqEditorNotFound";
 	private static final Object classWideLock = new Object();
 	private final Path mpqEditorPath;
@@ -239,7 +239,11 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 	 */
 	public void addToMpq(final String mpqPath, final String sourceFilePath, final String targetName)
 			throws InterruptedException, IOException, MpqException {
-		executeMpqEditor("a", mpqPath, sourceFilePath, targetName, "/r");
+		if (targetName.isEmpty()) {
+			executeMpqEditor("a", mpqPath, sourceFilePath, "/r");
+		} else {
+			executeMpqEditor("a", mpqPath, sourceFilePath, targetName, "/r");
+		}
 	}
 	
 	/**
@@ -379,11 +383,27 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 		final String[] cmd = new String[args.length + 1];
 		cmd[0] = mpqEditorPath.toString();
 		System.arraycopy(args, 0, cmd, 1, args.length);
-		if (log.isTraceEnabled()) {
-			log.trace(EXECUTING, Arrays.toString(cmd));
+		if (log.isInfoEnabled()) {
+			log.info(EXECUTING, Arrays.toString(cmd));
 		}
-		new ProcessBuilder(cmd).start().waitFor();
-		log.trace(EXECUTION_FINISHED);
+		int attemptsLeft = 10;
+		int exitCode;
+		do {
+			var process = new ProcessBuilder(cmd).start();
+			exitCode = process.waitFor();
+			if (exitCode != 0) {
+				attemptsLeft--;
+				if (attemptsLeft > 0) {
+					Thread.sleep(500);
+				}
+			}
+		} while (exitCode != 0 && attemptsLeft > 0);
+		if (exitCode != 0) {
+			log.error("Failed to execute MPQ Editor command: {}, exitCode: {}", Arrays.toString(cmd), exitCode);
+		} else {
+			//log.info("command: {}", Arrays.toString(Arrays.copyOfRange(cmd, 1, cmd.length)).replace("[", "").replace("]", "\"").replace(", ", "\" \"").replaceFirst("\"", ""));
+			log.trace(EXECUTION_FINISHED, exitCode);
+		}
 	}
 	
 	/**
