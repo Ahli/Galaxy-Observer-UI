@@ -49,6 +49,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 
 import static com.ahli.interfacebuilder.ui.AppController.FATAL_ERROR;
@@ -75,6 +77,11 @@ public class BrowseTabController implements Updateable, FxmlController {
 	private final Callable<TreeItemPredicate<UIElement>> searchCallable;
 	private final TextFlowFactory flowFactory;
 	private final Object instanceLock = new Object();
+	private final ExecutorService filterExecutor = Executors.newSingleThreadExecutor(r -> {
+		final Thread t = new Thread(r, "BrowseFilter");
+		t.setDaemon(true);
+		return t;
+	});
 	private AutoCompleteComboBox fileSelector;
 	private AutoCompleteComboBox templateSelector;
 	@FXML
@@ -214,9 +221,8 @@ public class BrowseTabController implements Updateable, FxmlController {
 				tableView.setPlaceholder(new Text(""));
 				frameTree.setRoot(null);
 				
-				new Thread(
-						new TreeFilteringRunnable(filter, root, selectedItem, tableViewPlaceholderText, this),
-						"BrowseFilter").start();
+				filterExecutor.execute(
+						new TreeFilteringRunnable(filter, root, selectedItem, tableViewPlaceholderText, this));
 			}
 		}
 	}

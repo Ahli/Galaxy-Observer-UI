@@ -4,12 +4,14 @@
 package com.ahli.interfacebuilder.integration.log4j;
 
 import com.ahli.interfacebuilder.ui.progress.ErrorTabController;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.collections.ObservableList;
 import javafx.scene.Node;
 import javafx.scene.text.FontSmoothingType;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import javafx.util.Duration;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.Core;
@@ -23,11 +25,12 @@ import org.apache.logging.log4j.core.config.plugins.PluginAttribute;
 import org.apache.logging.log4j.core.config.plugins.PluginElement;
 import org.apache.logging.log4j.core.config.plugins.PluginFactory;
 import org.apache.logging.log4j.core.layout.PatternLayout;
-import org.eclipse.collections.impl.map.mutable.UnifiedMap;
-
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -41,7 +44,10 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 @Plugin(name = "StylizedTextAreaAppender", category = Core.CATEGORY_NAME, elementType = Appender.ELEMENT_TYPE,
         printObject = true)
 public final class StylizedTextAreaAppender extends AbstractAppender {
-	private static final Map<String, ErrorTabController> workerTaskControllers = new UnifiedMap<>(4);
+	private static final int MAX_CHILDREN = 2000;
+	private static final Map<String, ErrorTabController> workerTaskControllers = new ConcurrentHashMap<>(4);
+	private static final ConcurrentLinkedQueue<PendingLogEntry> pendingLogs = new ConcurrentLinkedQueue<>();
+	private static final AtomicBoolean flushScheduled = new AtomicBoolean(false);
 	private static ErrorTabController generalController;
 	private final ReadWriteLock rwLock = new ReentrantReadWriteLock();
 	private final Lock readLock = rwLock.readLock();
@@ -124,15 +130,14 @@ public final class StylizedTextAreaAppender extends AbstractAppender {
 			if (delayInMs > 0) {
 				final var ctrlToRemove = workerTaskControllers.get(threadName);
 				Platform.runLater(() -> {
-					try {
-						Thread.sleep(delayInMs);
-					} catch (final InterruptedException e) {
-						Thread.currentThread().interrupt();
-					}
-					// ensure that the correct one is removed
-					if (ctrlToRemove == workerTaskControllers.get(threadName)) {
-						workerTaskControllers.remove(threadName);
-					}
+					final PauseTransition delay = new PauseTransition(Duration.millis(delayInMs));
+					delay.setOnFinished(_ -> {
+						// ensure that the correct one is removed
+						if (ctrlToRemove == workerTaskControllers.get(threadName)) {
+							workerTaskControllers.remove(threadName);
+						}
+					});
+					delay.play();
 				});
 			} else {
 				workerTaskControllers.remove(threadName);
@@ -176,27 +181,39 @@ public final class StylizedTextAreaAppender extends AbstractAppender {
 		try {
 			final ErrorTabController controller = getWorkerTaskController(event.getThreadName());
 			if (controller != null) {
-				final TextFlow txtArea = controller.getTextArea();
 				final String message = new String(getLayout().toByteArray(event), StandardCharsets.UTF_8);
 				final Level level = event.getLevel();
-				
-				Platform.runLater(() -> {
-					try {
-						if (level == Level.ERROR || level == Level.FATAL) {
-							controller.reportError();
-						} else if (level == Level.WARN) {
-							controller.reportWarning();
-						}
-						appendMessage(message, level, txtArea);
-					} catch (final Exception e) {
-						System.err.println("Error while append to TextArea: " + e.getMessage());
-					}
-				});
+				pendingLogs.add(new PendingLogEntry(controller, message, level));
+				if (flushScheduled.compareAndSet(false, true)) {
+					Platform.runLater(StylizedTextAreaAppender::flushPendingLogs);
+				}
 			}
 		} catch (final IllegalStateException ex) {
 			ex.printStackTrace();
 		} finally {
 			readLock.unlock();
+		}
+	}
+	
+	private static void flushPendingLogs() {
+		flushScheduled.set(false);
+		PendingLogEntry entry;
+		while ((entry = pendingLogs.poll()) != null) {
+			try {
+				final ErrorTabController controller = entry.controller();
+				final Level level = entry.level();
+				if (level == Level.ERROR || level == Level.FATAL) {
+					controller.reportError();
+				} else if (level == Level.WARN) {
+					controller.reportWarning();
+				}
+				appendMessage(entry.message(), level, controller.getTextArea());
+			} catch (final Exception e) {
+				System.err.println("Error while append to TextArea: " + e.getMessage());
+			}
+		}
+		if (!pendingLogs.isEmpty() && flushScheduled.compareAndSet(false, true)) {
+			Platform.runLater(StylizedTextAreaAppender::flushPendingLogs);
 		}
 	}
 	
@@ -206,8 +223,12 @@ public final class StylizedTextAreaAppender extends AbstractAppender {
 		text.setFontSmoothingType(FontSmoothingType.LCD);
 		final ObservableList<Node> children = txtArea.getChildren();
 		children.add(text);
-		if (children.size() > 2000) {
-			children.removeFirst();
+		final int excess = children.size() - MAX_CHILDREN;
+		if (excess > 0) {
+			children.remove(0, excess);
 		}
+	}
+	
+	private record PendingLogEntry(ErrorTabController controller, String message, Level level) {
 	}
 }

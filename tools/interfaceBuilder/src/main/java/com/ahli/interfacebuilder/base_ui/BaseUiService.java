@@ -37,9 +37,10 @@ import lombok.extern.log4j.Log4j2;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
@@ -319,13 +320,14 @@ public class BaseUiService {
 				log.info("Loading baseUI for {}", gameName);
 				boolean needToParseAgain = true;
 				
-				boolean isPtr = false;
+				KryoGameInfo baseUiInfo = null;
 				try {
-					isPtr = isPtr(configService.getBaseUiPath(game.getGameDef()));
+					baseUiInfo = readMetaFile(configService.getBaseUiPath(game.getGameDef()));
 				} catch (final IOException e) {
 					// do nothing
-					log.trace("Ignoring error in isPtr() check on baseUiPath.", e);
+					log.trace("Ignoring error in readMetaFile() check on baseUiPath.", e);
 				}
+				final boolean isPtr = baseUiInfo != null && baseUiInfo.isPtr();
 				try {
 					if (cacheIsUpToDateCheckException(game.getGameDef(), isPtr)) {
 						// load from cache
@@ -378,7 +380,7 @@ public class BaseUiService {
 					log.info(msg);
 					primaryStage.printInfoLogMessageToGeneral(msg);
 					try {
-						final int[] version = getVersion(game.getGameDef(), isPtr);
+						final int[] version = baseUiInfo != null ? baseUiInfo.version() : getVersion(game.getGameDef(), isPtr);
 						if (version != null) {
 							discCacheService.put(uiCatalog, gameName, isPtr, version);
 						}
@@ -584,24 +586,24 @@ public class BaseUiService {
 			
 			boolean retry = false;
 			final Process process = pb.start();
-			// empty output buffers and print to console
-			try (final InputStream is = process.getInputStream()) {
-				do {
-					//noinspection BusyWait
-					Thread.sleep(50);
-					final String processLog = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-					if (processLog.contains(
+			// stream output and print to console
+			try (final BufferedReader reader =
+					new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+				String line;
+				while ((line = reader.readLine()) != null) {
+					if (line.contains(
 							"Unhandled Exception: System.IO.IOException: The process cannot access the file")) {
 						retry = true;
 					} else {
 						if (out != null) {
-							out.append(processLog);
+							out.append(line + System.lineSeparator());
 						} else {
-							log.info(processLog);
+							log.info(line);
 						}
 					}
-				} while (process.isAlive());
+				}
 			}
+			process.waitFor();
 			return retry;
 		}
 	}

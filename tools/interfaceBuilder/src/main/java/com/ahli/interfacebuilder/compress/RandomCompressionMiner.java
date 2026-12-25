@@ -15,13 +15,19 @@ import com.ahli.mpq.mpqeditor.MpqEditorInterface;
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 import org.eclipse.collections.impl.map.mutable.primitive.ObjectLongHashMap;
+import org.jspecify.annotations.NonNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
@@ -123,10 +129,16 @@ public class RandomCompressionMiner {
 	 */
 	public static List<File> getUntrackedFiles(final MpqEditorCompressionRule[] rules, final Path cacheModDirectory)
 			throws IOException {
+		final Set<String> trackedMasks = HashSet.newHashSet(rules.length);
+		for (final MpqEditorCompressionRule rule : rules) {
+			if (rule instanceof final MpqEditorCompressionRuleMask ruleMask) {
+				trackedMasks.add(cleanMask(ruleMask));
+			}
+		}
 		final List<File> untrackedFiles = new ArrayList<>();
 		try (final Stream<Path> ps = Files.walk(cacheModDirectory)) {
 			ps.filter(Files::isRegularFile).forEach(p -> {
-				if (!containsFile(rules, p)) {
+				if (!trackedMasks.contains(File.separator + getFileMask(p, cacheModDirectory))) {
 					untrackedFiles.add(p.toFile());
 				}
 			});
@@ -272,29 +284,27 @@ public class RandomCompressionMiner {
 	private MpqEditorCompressionRule[] createInitialRuleset(final Path cacheModDirectory) throws IOException {
 		final List<MpqEditorCompressionRule> initRules = new ArrayList<>(20);
 		initRules.add(new MpqEditorCompressionRuleSize(0, 0).setSingleUnit(true));
-		fileSizeMap = new ObjectLongHashMap<>();
-		try (final Stream<Path> ps = Files.walk(cacheModDirectory)) {
-			ps.filter(Files::isRegularFile).forEach(p -> {
-				final var compressionRule = getDefaultRule(p, cacheModDirectory);
-				initRules.add(compressionRule);
-				fileSizeMap.put(compressionRule.getMask(), getFileSize(compressionRule.getMask(), cacheModDirectory));
-			});
+		final boolean populateFileSizeMap = fileSizeMap == null;
+		if (populateFileSizeMap) {
+			fileSizeMap = new ObjectLongHashMap<>();
 		}
+		Files.walkFileTree(
+				cacheModDirectory, new SimpleFileVisitor<>() {
+					@Override
+					public FileVisitResult visitFile(
+							final @NonNull Path file,
+							final @NonNull BasicFileAttributes attrs) {
+						if (attrs.isRegularFile()) {
+							final var compressionRule = getDefaultRule(file, cacheModDirectory);
+							initRules.add(compressionRule);
+							if (populateFileSizeMap) {
+								fileSizeMap.put(compressionRule.getMask(), attrs.size());
+							}
+						}
+						return FileVisitResult.CONTINUE;
+					}
+				});
 		return initRules.toArray(new MpqEditorCompressionRule[0]);
-	}
-	
-	/**
-	 * @param rules
-	 * @param p
-	 * @return
-	 */
-	private static boolean containsFile(final MpqEditorCompressionRule[] rules, final Path p) {
-		for (final MpqEditorCompressionRule rule : rules) {
-			if (rule instanceof MpqEditorCompressionRuleMask ruleMask && p.toString().endsWith(cleanMask(ruleMask))) {
-				return true;
-			}
-		}
-		return false;
 	}
 	
 	/**
@@ -331,7 +341,7 @@ public class RandomCompressionMiner {
 	 */
 	private static long getFileSize(final String mask, final Path cache) {
 		final Path path = Path.of(cache.toString(), mask);
-		if (Files.exists(path) && Files.isRegularFile(path)) {
+		if (Files.isRegularFile(path)) {
 			try {
 				return Files.size(path);
 			} catch (final IOException e) {

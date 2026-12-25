@@ -29,6 +29,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Compiles MPQ stuff.
@@ -157,11 +160,14 @@ public class CompileService {
 	private static final class XmlVerifier extends SimpleFileVisitor<Path> {
 		
 		private final DocumentBuilder dBuilder;
-		private final String[] extensions;
+		private final Set<String> extensions;
 		
 		private XmlVerifier(final DocumentBuilder dBuilder, final String[] extensions) {
 			this.dBuilder = dBuilder;
-			this.extensions = extensions;
+			this.extensions = HashSet.newHashSet(extensions.length);
+			for (final String ext : extensions) {
+				this.extensions.add(ext.toLowerCase(Locale.ROOT));
+			}
 		}
 		
 		@Override
@@ -170,15 +176,8 @@ public class CompileService {
 			final String fileName = file.getFileName().toString();
 			final int i = fileName.lastIndexOf('.');
 			if (i >= 0) {
-				final String curExt = fileName.substring(i + 1);
-				boolean found = false;
-				for (final String ext : extensions) {
-					if (ext.equalsIgnoreCase(curExt)) {
-						found = true;
-						break;
-					}
-				}
-				if (found) {
+				final String curExt = fileName.substring(i + 1).toLowerCase(Locale.ROOT);
+				if (extensions.contains(curExt)) {
 					try (final InputStream is = new BufferedInputStream(Files.newInputStream(file))) {
 						
 						dBuilder.parse(is);

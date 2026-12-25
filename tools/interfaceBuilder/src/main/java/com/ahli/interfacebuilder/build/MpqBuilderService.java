@@ -123,10 +123,11 @@ public class MpqBuilderService {
 			throws IOException {
 		final String extension = game.getGameDef().layoutFileEnding().toLowerCase(Locale.ROOT);
 		try (final Stream<Path> walk = Files.walk(path)) {
-			return walk.anyMatch(curPath -> curPath.getFileName()
-					.toString()
-					.toLowerCase(Locale.ROOT)
-					.endsWith(extension));
+			return walk.filter(Files::isRegularFile)
+					.anyMatch(curPath -> curPath.getFileName()
+							.toString()
+							.toLowerCase(Locale.ROOT)
+							.endsWith(extension));
 		}
 	}
 	
@@ -332,10 +333,12 @@ public class MpqBuilderService {
 			Files.createDirectories(cache);
 		}
 		int cacheClearAttempts;
+		long clearBackoffMs = 50;
 		for (cacheClearAttempts = 0; cacheClearAttempts <= 100; ++cacheClearAttempts) {
 			if (!mpqi.clearCacheExtractedMpq()) {
-				// sleep and hope the file gets released soon
-				Thread.sleep(500);
+				// sleep with exponential backoff and hope the file gets released soon
+				Thread.sleep(clearBackoffMs);
+				clearBackoffMs = Math.min(clearBackoffMs * 2, 500);
 			} else {
 				// success
 				break;
@@ -349,6 +352,7 @@ public class MpqBuilderService {
 		mod.setMpqCacheDirectory(cache);
 		// put files into cache
 		int copyAttempts;
+		long copyBackoffMs = 50;
 		for (copyAttempts = 0; copyAttempts <= 100; ++copyAttempts) {
 			try {
 				fileService.copyFileOrDirectory(sourceFile, cache);
@@ -361,8 +365,9 @@ public class MpqBuilderService {
 					log.error(msg, e);
 					throw new FileSystemException(msg);
 				}
-				// sleep and hope the file gets released soon
-				Thread.sleep(500);
+				// sleep with exponential backoff and hope the file gets released soon
+				Thread.sleep(copyBackoffMs);
+				copyBackoffMs = Math.min(copyBackoffMs * 2, 500);
 			} catch (final IOException e) {
 				final String msg = "Unable to copy directory to: " + cache;
 				log.error(msg, e);
