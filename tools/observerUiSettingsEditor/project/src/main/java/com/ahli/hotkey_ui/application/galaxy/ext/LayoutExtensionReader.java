@@ -57,8 +57,93 @@ public class LayoutExtensionReader {
 	private final List<ValueDef> settings = new ArrayList<>();
 	
 	
-	private static String getValueAfterEqualsChar(final String part) {
-		return part.substring(1 + part.indexOf('=')).trim();
+	/**
+	 * Creates ValueDef for the Hotkey and Setting definitions found in this comment
+	 *
+	 * @param textInput
+	 */
+	public void processCommentText(final String textInput) {
+		log.debug("textInput:{}", textInput);
+		try {
+			// split at keywords @hotkey or @setting without removing, case-insensitive
+			for (String text : HOTKEY_SETTING_REGEX_PATTERN.split(textInput)) {
+				log.debug("token start:{}", text);
+				text = text.trim();
+				
+				final String lowerCaseText = text.toLowerCase(Locale.ROOT);
+				final boolean isHotkey = lowerCaseText.startsWith(HOTKEY);
+				if (isHotkey || lowerCaseText.startsWith(SETTING)) {
+					log.debug("detected hotkey or setting");
+					
+					String constant = "";
+					String description = "";
+					String defaultValue = "";
+					String type = "";
+					String gamestringsAdd = "";
+					String[] allowedValues = null;
+					String[] allowedValuesDisplayNames = null;
+					
+					// move behind keyword
+					final int pos = isHotkey ? HOTKEY.length() : SETTING.length();
+					String toProcess = text.substring(pos);
+					
+					// move beyond '('
+					final int openParenIndex = toProcess.indexOf('(');
+					if (openParenIndex < 0) {
+						log.warn("Malformed comment directive (missing '('): {}", text);
+						continue;
+					}
+					toProcess = toProcess.substring(1 + openParenIndex).trim();
+					
+					// split at keyword
+					for (String part : ATTRIBUTES_REGEX_PATTERN.split(toProcess)) {
+						part = part.trim();
+						log.trace("part: {}", part);
+						final String partLower = part.toLowerCase(Locale.ROOT);
+						part = getValueAfterEqualsChar(part);
+						if (partLower.startsWith(ATTRIBUTE_CONSTANT)) {
+							constant = getValueWithinQuotes(part);
+							log.trace("constant = {}", constant);
+						} else if (partLower.startsWith(ATTRIBUTE_DEFAULT)) {
+							defaultValue = getValueWithinQuotes(part);
+							log.trace("default = {}", defaultValue);
+						} else if (partLower.startsWith(ATTRIBUTE_DESCRIPTION)) {
+							description = getValueWithinQuotes(part);
+							log.trace("description = {}", description);
+						} else if (partLower.startsWith(ATTRIBUTE_VALUES_DISPLAY_NAMES)) {
+							allowedValuesDisplayNames = parseListOfValues(part);
+							log.trace("valuesDisplayNames = {}", part);
+						} else if (partLower.startsWith(ATTRIBUTE_VALUES)) {
+							allowedValues = parseListOfValues(part);
+							log.trace("values = {}", part);
+						} else if (partLower.startsWith(ATTRIBUTE_TYPE)) {
+							type = getValueWithinQuotes(part).trim();
+							log.trace("type = {}", part);
+						} else if (partLower.startsWith(ATTRIBUTE_GAMESTRINGS_ADD)) {
+							gamestringsAdd = getValueWithinQuotes(part).trim();
+							log.trace("gamestrings_add = {}", part);
+						}
+					}
+					
+					if (isHotkey) {
+						addHotkeyValueDef(constant, description, defaultValue);
+					} else {
+						addSettingsValueDef(
+								constant,
+								description,
+								defaultValue,
+								type,
+								gamestringsAdd,
+								allowedValues,
+								allowedValuesDisplayNames);
+					}
+				}
+			}
+		} catch (final RuntimeException e) {
+			throw e;
+		} catch (final Exception e) {
+			log.trace("Parsing Comment failed.", e);
+		}
 	}
 	
 	private static String getValueWithinQuotes(final String part) {
@@ -166,88 +251,13 @@ public class LayoutExtensionReader {
 		}
 	}
 	
-	/**
-	 * Creates ValueDef for the Hotkey and Setting definitions found in this comment
-	 *
-	 * @param textInput
-	 */
-	public void processCommentText(final String textInput) {
-		log.debug("textInput:{}", textInput);
-		try {
-			// split at keywords @hotkey or @setting without removing, case-insensitive
-			for (String text : HOTKEY_SETTING_REGEX_PATTERN.split(textInput)) {
-				log.debug("token start:{}", text);
-				text = text.trim();
-				
-				final String lowerCaseText = text.toLowerCase(Locale.ROOT);
-				final boolean isHotkey = lowerCaseText.startsWith(HOTKEY);
-				if (isHotkey || lowerCaseText.startsWith(SETTING)) {
-					log.debug("detected hotkey or setting");
-					
-					String constant = "";
-					String description = "";
-					String defaultValue = "";
-					String type = "";
-					String gamestringsAdd = "";
-					String[] allowedValues = null;
-					String[] allowedValuesDisplayNames = null;
-					
-					// move behind keyword
-					final int pos = isHotkey ? HOTKEY.length() : SETTING.length();
-					String toProcess = text.substring(pos);
-					
-					// move beyond '('
-					toProcess = toProcess.substring(1 + toProcess.indexOf('(')).trim();
-					
-					// split at keyword
-					for (String part : ATTRIBUTES_REGEX_PATTERN.split(toProcess)) {
-						part = part.trim();
-						log.trace("part: {}", part);
-						final String partLower = part.toLowerCase(Locale.ROOT);
-						part = getValueAfterEqualsChar(part);
-						if (partLower.startsWith(ATTRIBUTE_CONSTANT)) {
-							constant = getValueWithinQuotes(part);
-							log.trace("constant = {}", constant);
-						} else if (partLower.startsWith(ATTRIBUTE_DEFAULT)) {
-							defaultValue = getValueWithinQuotes(part);
-							log.trace("default = {}", defaultValue);
-						} else if (partLower.startsWith(ATTRIBUTE_DESCRIPTION)) {
-							description = getValueWithinQuotes(part);
-							log.trace("description = {}", description);
-						} else if (partLower.startsWith(ATTRIBUTE_VALUES_DISPLAY_NAMES)) {
-							allowedValuesDisplayNames = parseListOfValues(part);
-							log.trace("valuesDisplayNames = {}", part);
-						} else if (partLower.startsWith(ATTRIBUTE_VALUES)) {
-							allowedValues = parseListOfValues(part);
-							log.trace("values = {}", part);
-						} else if (partLower.startsWith(ATTRIBUTE_TYPE)) {
-							type = getValueWithinQuotes(part).trim();
-							log.trace("type = {}", part);
-						} else if (partLower.startsWith(ATTRIBUTE_GAMESTRINGS_ADD)) {
-							gamestringsAdd = getValueWithinQuotes(part).trim();
-							log.trace("gamestrings_add = {}", part);
-						}
-					}
-					
-					if (isHotkey) {
-						addHotkeyValueDef(constant, description, defaultValue);
-					} else {
-						addSettingsValueDef(
-								constant,
-								description,
-								defaultValue,
-								type,
-								gamestringsAdd,
-								allowedValues,
-								allowedValuesDisplayNames);
-					}
-				}
-			}
-		} catch (final RuntimeException e) {
-			throw e;
-		} catch (final Exception e) {
-			log.trace("Parsing Comment failed.", e);
+	private static String getValueAfterEqualsChar(final String part) {
+		final int eqIndex = part.indexOf('=');
+		if (eqIndex < 0) {
+			log.warn("Malformed attribute (missing '='): {}", part);
+			return "";
 		}
+		return part.substring(1 + eqIndex).trim();
 	}
 	
 	private void addSettingsValueDef(
@@ -284,9 +294,10 @@ public class LayoutExtensionReader {
 	 * @return true if changes were present
 	 * @throws ParserConfigurationException
 	 * @throws TransformerConfigurationException
+	 * @throws IOException
 	 */
 	public boolean updateLayoutFiles(final Path projectInCache)
-			throws ParserConfigurationException, TransformerConfigurationException {
+			throws ParserConfigurationException, TransformerConfigurationException, IOException {
 		
 		final List<TextValueDef> changedHotkeys = hotkeys.stream().filter(ValueDef::getHasChanged).toList();
 		final List<ValueDef> changedSettings = settings.stream().filter(ValueDef::getHasChanged).toList();
@@ -297,18 +308,13 @@ public class LayoutExtensionReader {
 			final DocumentBuilder dBuilder = XmlDomHelper.buildSecureDocumentBuilder(true, false);
 			final Transformer transformer = XmlDomHelper.buildSecureTransformer();
 			
-			try {
-				final String[] extensions = new String[] { GameDef.buildSc2GameDef().layoutFileEnding(),
-						GameDef.buildHeroesGameDef().layoutFileEnding() };
-				
-				final FileVisitor<Path> visitor =
-						new LayoutFileUpdater(dBuilder, transformer, extensions, changedHotkeys, changedSettings);
-				
-				Files.walkFileTree(projectInCache, visitor);
-			} catch (final IOException e) {
-				// TODO do not eat this exception -> stop and show error
-				log.error("Transforming to generate XML file failed.", e);
-			}
+			final String[] extensions = new String[] { GameDef.buildSc2GameDef().layoutFileEnding(),
+					GameDef.buildHeroesGameDef().layoutFileEnding() };
+			
+			final FileVisitor<Path> visitor =
+					new LayoutFileUpdater(dBuilder, transformer, extensions, changedHotkeys, changedSettings);
+			
+			Files.walkFileTree(projectInCache, visitor);
 			return true;
 		}
 		return false;
@@ -325,8 +331,9 @@ public class LayoutExtensionReader {
 	/**
 	 * @param projectInCache
 	 * @return true if changes were present
+	 * @throws IOException
 	 */
-	public boolean updateGameStrings(final Path projectInCache) {
+	public boolean updateGameStrings(final Path projectInCache) throws IOException {
 		final List<OptionValueDef> gamestringsAddSettings = new ArrayList<>();
 		for (final ValueDef setting : settings) {
 			if (setting instanceof OptionValueDef ovd && ovd.getHasChanged() && !ovd.getGamestringsAdd().isEmpty()) {
@@ -335,13 +342,9 @@ public class LayoutExtensionReader {
 		}
 		if (!gamestringsAddSettings.isEmpty()) {
 			log.info("Scanning for GameStrings.txt files...");
-			try {
-				final FileVisitor<Path> visitor = new GameStringsUpdater(gamestringsAddSettings);
-				
-				Files.walkFileTree(projectInCache, visitor);
-			} catch (final IOException e) {
-				log.error("Editing GameStrings.txt files failed..", e);
-			}
+			final FileVisitor<Path> visitor = new GameStringsUpdater(gamestringsAddSettings);
+			
+			Files.walkFileTree(projectInCache, visitor);
 			return true;
 		}
 		return false;

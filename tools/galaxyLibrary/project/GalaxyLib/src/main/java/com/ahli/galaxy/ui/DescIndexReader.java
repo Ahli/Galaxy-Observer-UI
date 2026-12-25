@@ -58,12 +58,15 @@ public final class DescIndexReader {
 			if ("Include".equalsIgnoreCase(node.getNodeName())) {
 				final NamedNodeMap attributes = node.getAttributes();
 				
-				final List<String> list =
-						XmlDomHelper.isFailingRequiredToLoad(attributes) ? result.notLoaded() : result.loaded();
-				final String path = attributes.item(0).getNodeValue();
-				list.add(path);
-				result.combined().add(path);
-				log.trace("Adding layout path to layoutPathList: {}", path);
+				final Node pathAttr = XmlDomHelper.getNamedItemIgnoringCase(attributes, "path");
+				if (pathAttr != null) {
+					final List<String> list =
+							XmlDomHelper.isFailingRequiredToLoad(attributes) ? result.notLoaded() : result.loaded();
+					final String path = pathAttr.getNodeValue();
+					list.add(path);
+					result.combined().add(path);
+					log.trace("Adding layout path to layoutPathList: {}", path);
+				}
 			}
 		}
 		return result;

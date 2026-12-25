@@ -93,6 +93,9 @@ public class OptionValueDef extends ValueDef {
 	}
 	
 	private void initDefaultValueIndex(final String defaultValue) {
+		if (allowedValues == null || allowedDisplayValues == null) {
+			return;
+		}
 		for (int i = 0; i < allowedValues.length; ++i) {
 			if (defaultValue.equals(allowedValues[i])) {
 				defaultSelectedIndex.set(i);

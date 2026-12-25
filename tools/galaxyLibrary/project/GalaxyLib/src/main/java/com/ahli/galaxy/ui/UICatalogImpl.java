@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.collections.impl.map.mutable.UnifiedMap;
 import org.eclipse.collections.impl.map.strategy.mutable.UnifiedMapWithHashingStrategy;
+import org.jspecify.annotations.NonNull;
 import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -169,7 +170,7 @@ public class UICatalogImpl implements UICatalog {
 		for (final Map.Entry<String, UIConstant> entry : blizzOnlyConstants.entrySet()) {
 			clone.blizzOnlyConstants.put(entry.getKey(), (UIConstant) entry.getValue().deepCopy());
 		}
-		clone.blizzOnlyLayouts = blizzOnlyLayouts;
+		clone.blizzOnlyLayouts.addAll(blizzOnlyLayouts);
 		clone.handles.putAll(handles);
 		
 		clone.curBasePath = curBasePath;
@@ -420,7 +421,7 @@ public class UICatalogImpl implements UICatalog {
 	}
 	
 	@Override
-	public String getConstantValue(
+	public @NonNull String getConstantValue(
 			final String constantRef,
 			final String raceId,
 			final boolean isDevLayout,
@@ -458,7 +459,7 @@ public class UICatalogImpl implements UICatalog {
 			}
 		} else if (i >= 4) {
 			log.error(
-					"ERROR: Encountered a constant definition with three #'{}' when its maximum is two '#'.",
+					"ERROR: Encountered a constant definition with more than three #'{}' when its maximum is three '#'.",
 					constantRef);
 		}
 		

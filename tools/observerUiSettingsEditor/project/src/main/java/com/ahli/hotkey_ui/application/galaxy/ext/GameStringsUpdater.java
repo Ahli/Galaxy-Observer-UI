@@ -16,6 +16,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 @Slf4j
 public class GameStringsUpdater extends SimpleFileVisitor<Path> {
@@ -39,15 +40,19 @@ public class GameStringsUpdater extends SimpleFileVisitor<Path> {
 			boolean changed = false;
 			for (final ValueDef setting : gamestringsAddSettings) {
 				if (setting instanceof OptionValueDef ovd && ovd.getType() == OptionValueDefType.BOOLEAN) {
+					final String addText = ovd.getGamestringsAdd();
+					if (addText == null || addText.isEmpty()) {
+						continue;
+					}
 					if (Objects.equals(ovd.getSelectedValue(), Constants.TRUE)) {
-						if (ovd.getGamestringsAdd().charAt(0) != '\n') {
+						if (addText.charAt(0) != '\n') {
 							gamestrings.append('\n');
 						}
-						gamestrings.append(ovd.getGamestringsAdd());
+						gamestrings.append(addText);
 						changed = true;
 					} else if (Objects.equals(ovd.getSelectedValue(), Constants.FALSE)) {
 						gamestrings = new StringBuilder(gamestrings.toString()
-								.replaceAll("[\n\r]?" + ovd.getGamestringsAdd(), ""));
+								.replaceAll("[\n\r]?" + Pattern.quote(addText), ""));
 						changed = true;
 					}
 				}

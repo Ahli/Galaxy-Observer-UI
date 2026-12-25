@@ -212,7 +212,8 @@ public class UIFrameMutable extends UIElementAbstract implements UIFrame {
 			}
 			this.offset[0] = StringInterner.intern(offset);
 			this.offset[1] = this.offset[0];
-			this.offset[2] = StringInterner.intern(Integer.toString((Integer.parseInt(offset) * (-1))));
+			// TODO: what is actually the largest value the games handle?
+			this.offset[2] = StringInterner.intern(Long.toString(-(long) Integer.parseInt(offset)));
 			this.offset[3] = this.offset[2];
 		}
 	}

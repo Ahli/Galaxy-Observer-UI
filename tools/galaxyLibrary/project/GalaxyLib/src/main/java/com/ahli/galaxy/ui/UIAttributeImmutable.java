@@ -30,7 +30,7 @@ public class UIAttributeImmutable extends UIElementAbstract implements UIAttribu
 	 */
 	private UIAttributeImmutable() {
 		super(null);
-		keyValueList = new ArrayList<>(0);
+		keyValueList = List.of();
 	}
 	
 	/**
@@ -43,7 +43,7 @@ public class UIAttributeImmutable extends UIElementAbstract implements UIAttribu
 	 */
 	public UIAttributeImmutable(final String name, final List<String> keyValuesList) {
 		super(name);
-		keyValueList = keyValuesList;
+		keyValueList = Collections.unmodifiableList(new ArrayList<>(keyValuesList));
 	}
 	
 	/**

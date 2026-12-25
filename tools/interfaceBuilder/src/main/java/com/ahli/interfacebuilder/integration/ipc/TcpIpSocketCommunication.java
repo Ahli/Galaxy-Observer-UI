@@ -43,7 +43,8 @@ public class TcpIpSocketCommunication implements IpcCommunication {
 		
 		try (final Socket socket = new Socket(InetAddress.getByAddress(new byte[] { 127, 0, 0, 1 }), port)) {
 			try (final PrintWriter out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
-			     final BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+			     final BufferedReader in = new BufferedReader(new InputStreamReader(
+					     socket.getInputStream(),
 					     StandardCharsets.UTF_8))) {
 				// sending parameters
 				final String command = Arrays.toString(args);
@@ -128,12 +129,18 @@ public class TcpIpSocketCommunication implements IpcCommunication {
 		private void handleConnectionAsServer(final Socket clientSocket) {
 			try (clientSocket;
 			     final PrintWriter out = new PrintWriter(clientSocket.getOutputStream(), true, StandardCharsets.UTF_8);
-			     final BufferedReader in = new BufferedReader(new InputStreamReader(clientSocket.getInputStream(),
+			     final BufferedReader in = new BufferedReader(new InputStreamReader(
+					     clientSocket.getInputStream(),
 					     StandardCharsets.UTF_8))) {
 				InterProcessCommunicationAppender.setWriter(new TcpIpSocketMessageWriter(out));
 				String inputLine;
 				while ((inputLine = in.readLine()) != null) {
 					log.info("received message from client: {}", inputLine);
+					if (inputLine.length() < 2 || !inputLine.startsWith("[") || !inputLine.endsWith("]")) {
+						log.warn("Ignoring malformed IPC message: {}", inputLine);
+						InterProcessCommunicationAppender.sendTerminationSignal();
+						continue;
+					}
 					final String[] params =
 							COMMA_SEPARATED_REGEX_PATTERN.split(inputLine.substring(1, inputLine.length() - 1));
 					executeCommand(params);

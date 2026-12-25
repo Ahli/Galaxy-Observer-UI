@@ -12,6 +12,9 @@ public final class MpqEditorCompressionRuleParser {
 	}
 	
 	public static MpqEditorCompressionRule parse(final String ruleString) throws IOException {
+		if (ruleString.isEmpty()) {
+			throw new IllegalArgumentException("Empty compression rule string.");
+		}
 		final char startsWith = ruleString.charAt(0);
 		if (startsWith == 'M') {
 			return parseRuleMask(ruleString);
@@ -25,10 +28,11 @@ public final class MpqEditorCompressionRuleParser {
 	
 	private static MpqEditorCompressionRule parseRuleMask(final String ruleString) throws IOException {
 		final int end = ruleString.indexOf('=');
-		if (end < 0) {
+		final int colonIndex = ruleString.indexOf(':');
+		if (end < 0 || colonIndex < 0 || colonIndex + 1 > end) {
 			throw new IOException(String.format("Unable to parse Compression Rule: %s", ruleString));
 		}
-		final int start = ruleString.indexOf(':') + 1;
+		final int start = colonIndex + 1;
 		final MpqEditorCompressionRule rule = new MpqEditorCompressionRuleMask(ruleString.substring(start, end));
 		parseAbstractFields(rule, ruleString);
 		return rule;
@@ -37,10 +41,12 @@ public final class MpqEditorCompressionRuleParser {
 	private static MpqEditorCompressionRule parseRuleSize(final String ruleString) throws IOException {
 		final int dividerIndex = ruleString.indexOf('-');
 		final int end = ruleString.indexOf('=');
-		if (dividerIndex < 0 || end < 0 || dividerIndex + 1 >= end) {
+		final int colonIndex = ruleString.indexOf(':');
+		if (dividerIndex < 0 || end < 0 || colonIndex < 0 || colonIndex + 1 >= dividerIndex ||
+				dividerIndex + 1 >= end) {
 			throw new IOException(String.format("Unable to parse Compression Rule: %s", ruleString));
 		}
-		final int start = ruleString.indexOf(':') + 1;
+		final int start = colonIndex + 1;
 		final int minSize = Integer.parseInt(ruleString.substring(start, dividerIndex));
 		final int maxSize = Integer.parseInt(ruleString.substring(dividerIndex + 1, end));
 		final MpqEditorCompressionRule rule = new MpqEditorCompressionRuleSize(minSize, maxSize);
@@ -57,7 +63,7 @@ public final class MpqEditorCompressionRuleParser {
 	private static void parseAbstractFields(final MpqEditorCompressionRule rule, final String ruleString) {
 		final String ruleStr = ruleString.trim();
 		final int i = ruleStr.indexOf('=');
-		if (i != -1) {
+		if (i != -1 && i + 8 < ruleStr.length()) {
 			if (ruleStr.charAt(i + 4) == '1') {
 				rule.setSingleUnit(true);
 			} else if (ruleStr.charAt(i + 4) == '2') {
@@ -75,26 +81,26 @@ public final class MpqEditorCompressionRuleParser {
 				rule.setCompress(true);
 			}
 			
-			rule.setCompressionMethod(parseCompressionMethod(ruleStr.substring(ruleStr.indexOf(',') + 2)));
+			final int commaIndex = ruleStr.indexOf(',');
+			if (commaIndex != -1 && commaIndex + 2 <= ruleStr.length()) {
+				rule.setCompressionMethod(parseCompressionMethod(ruleStr.substring(commaIndex + 2)));
+			}
 		}
 	}
 	
 	private static MpqEditorCompressionRuleMethod parseCompressionMethod(final String methodString) {
-		if (methodString.startsWith("02", 8)) {
-			return MpqEditorCompressionRuleMethod.ZLIB;
-		} else if (methodString.startsWith("08", 8)) {
-			return MpqEditorCompressionRuleMethod.PKWARE;
-		} else if (methodString.startsWith("10", 8)) {
-			return MpqEditorCompressionRuleMethod.BZIP2;
-		} else if (methodString.startsWith("12", 8)) {
-			return MpqEditorCompressionRuleMethod.LZMA;
-		} else if (methodString.startsWith("20", 8)) {
-			return MpqEditorCompressionRuleMethod.SPARSE;
-		} else if (methodString.startsWith("22", 8)) {
-			return MpqEditorCompressionRuleMethod.SPARSE_ZLIB;
-		} else if (methodString.startsWith("30", 8)) {
-			return MpqEditorCompressionRuleMethod.SPARSE_BZIP2;
+		if (methodString.length() < 10) {
+			return MpqEditorCompressionRuleMethod.NONE;
 		}
-		return MpqEditorCompressionRuleMethod.NONE;
+		return switch (methodString.substring(8, 10)) {
+			case "02" -> MpqEditorCompressionRuleMethod.ZLIB;
+			case "08" -> MpqEditorCompressionRuleMethod.PKWARE;
+			case "10" -> MpqEditorCompressionRuleMethod.BZIP2;
+			case "12" -> MpqEditorCompressionRuleMethod.LZMA;
+			case "20" -> MpqEditorCompressionRuleMethod.SPARSE;
+			case "22" -> MpqEditorCompressionRuleMethod.SPARSE_ZLIB;
+			case "30" -> MpqEditorCompressionRuleMethod.SPARSE_BZIP2;
+			default -> MpqEditorCompressionRuleMethod.NONE;
+		};
 	}
 }

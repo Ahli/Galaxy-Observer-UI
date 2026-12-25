@@ -78,9 +78,8 @@ public final class ComponentsListReaderDom {
 		final NodeList nodeList = doc.getElementsByTagName(DATA_COMPONENT);
 		for (int i = 0, len = nodeList.getLength(); i < len; ++i) {
 			final Node node = nodeList.item(i);
-			final Node attrZero = node.getAttributes().item(0);
-			// first attribute's name is Type & value must be as specified
-			if (TYPE.equals(attrZero.getNodeName()) && attrZero.getNodeValue().equals(typeVal)) {
+			final Node typeAttr = XmlDomHelper.getNamedItemIgnoringCase(node.getAttributes(), TYPE);
+			if (typeAttr != null && typeAttr.getNodeValue().equals(typeVal)) {
 				// the text is the value between the tags
 				return node.getTextContent();
 			}

@@ -169,9 +169,6 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 				buildMpqWithCompression(MpqEditorCompression.NONE, unprotectedPath, fileCount);
 			}
 			
-			// make way for protected file
-			deleteFile(targetFile);
-			
 			// extra file compression
 			try {
 				XmlCompressorDom.processCache(mpqCachePath, 1);
@@ -383,13 +380,15 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 		final String[] cmd = new String[args.length + 1];
 		cmd[0] = mpqEditorPath.toString();
 		System.arraycopy(args, 0, cmd, 1, args.length);
-		if (log.isInfoEnabled()) {
-			log.info(EXECUTING, Arrays.toString(cmd));
+		if (log.isTraceEnabled()) {
+			log.trace(EXECUTING, Arrays.toString(cmd));
 		}
 		int attemptsLeft = 10;
 		int exitCode;
 		do {
-			var process = new ProcessBuilder(cmd).start();
+			final var process = new ProcessBuilder(cmd).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+					.redirectError(ProcessBuilder.Redirect.DISCARD)
+					.start();
 			exitCode = process.waitFor();
 			if (exitCode != 0) {
 				attemptsLeft--;
@@ -399,7 +398,12 @@ public class MpqEditorInterface implements MpqInterface, DeepCopyable {
 			}
 		} while (exitCode != 0 && attemptsLeft > 0);
 		if (exitCode != 0) {
-			log.error("Failed to execute MPQ Editor command: {}, exitCode: {}", Arrays.toString(cmd), exitCode);
+			final String msg = String.format(
+					"Failed to execute MPQ Editor command: %s, exitCode: %d",
+					Arrays.toString(cmd),
+					exitCode);
+			log.error(msg);
+			throw new MpqException(msg);
 		} else {
 			//log.info("command: {}", Arrays.toString(Arrays.copyOfRange(cmd, 1, cmd.length)).replace("[", "").replace("]", "\"").replace(", ", "\" \"").replaceFirst("\"", ""));
 			log.trace(EXECUTION_FINISHED, exitCode);

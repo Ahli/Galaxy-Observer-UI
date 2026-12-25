@@ -68,7 +68,7 @@ public class FileService {
 	public Path cutTillValidDirectory(final Path path) {
 		Path cur = path.toAbsolutePath();
 		while (cur != null && !Files.isDirectory(cur)) {
-			cur = path.getParent();
+			cur = cur.getParent();
 		}
 		return cur;
 	}

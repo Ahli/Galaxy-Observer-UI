@@ -16,7 +16,6 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.File;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,17 +49,27 @@ public class MenuBarController {
 				KeyCombination.ALT_DOWN));
 		menuClose.setAccelerator(new KeyCodeCombination(KeyCode.W, KeyCombination.CONTROL_DOWN));
 		menuRecent.setAccelerator(new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN));
+		refreshRecentMenu();
+	}
+	
+	public void addRecent(final Path path) {
+		recentlyUsed.addRecent(path);
+		refreshRecentMenu();
+	}
+	
+	private void refreshRecentMenu() {
+		menuRecent.getItems().clear();
 		for (final Path recent : recentlyUsed.getRecent()) {
 			final MenuItem menuItem = new MenuItem(recent.toString());
 			menuItem.setOnAction(event -> {
 				if (Files.exists(recent)) {
 					main.openMpqFileThreaded(recent);
 					recentlyUsed.addRecent(recent);
+					refreshRecentMenu();
 				} else {
 					Alerts.buildWarningAlert(main.getPrimaryStage().getOwner(),
 							Messages.getString("Main.warningAlertTitle"),
-							Messages.getString("Main.fileNotFound"),
-							"");
+							Messages.getString("Main.fileNotFound"), "").showAndWait();
 				}
 			});
 			menuRecent.getItems().add(menuItem);
@@ -84,13 +93,7 @@ public class MenuBarController {
 	 */
 	@FXML
 	public void open() {
-		final File file = main.openUiMpq();
-		if (file != null) {
-			recentlyUsed.addRecent(file.toPath());
-			final MenuItem menuItem = new MenuItem(file.getAbsolutePath());
-			menuItem.setOnAction(event -> main.openMpqFileThreaded(file.toPath()));
-			menuRecent.getItems().add(menuItem);
-		}
+		main.openUiMpq();
 	}
 	
 	/**

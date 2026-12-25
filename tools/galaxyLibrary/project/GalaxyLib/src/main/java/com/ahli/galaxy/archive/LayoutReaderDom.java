@@ -80,11 +80,13 @@ public final class LayoutReaderDom {
 								firstIndex2 = Integer.MAX_VALUE;
 							}
 							firstIndex = Math.min(firstIndex, firstIndex2);
-							final String layoutName = dependency.substring(0, firstIndex);
-							if (!layoutName.equalsIgnoreCase(nameWOfileEnding) &&
-									isNotAppearingInList(layoutName, list)) {
-								log.trace("{} has dependency to {}", nameWOfileEnding, layoutName);
-								list.add(layoutName);
+							if (firstIndex != Integer.MAX_VALUE) {
+								final String layoutName = dependency.substring(0, firstIndex);
+								if (!layoutName.equalsIgnoreCase(nameWOfileEnding) &&
+										isNotAppearingInList(layoutName, list)) {
+									log.trace("{} has dependency to {}", nameWOfileEnding, layoutName);
+									list.add(layoutName);
+								}
 							}
 						}
 						

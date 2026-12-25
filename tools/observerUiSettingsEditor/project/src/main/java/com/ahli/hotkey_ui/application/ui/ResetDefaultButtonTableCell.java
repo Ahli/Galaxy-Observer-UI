@@ -20,6 +20,7 @@ public class ResetDefaultButtonTableCell extends TableCell<ValueDef, Boolean> {
 	
 	private final Button resetToDefaultButton = new Button();
 	private final Button resetToOldValueButton = new Button();
+	private final HBox bothButtonsBox = new HBox();
 	
 	/**
 	 * @param resetToDefaultText
@@ -54,7 +55,8 @@ public class ResetDefaultButtonTableCell extends TableCell<ValueDef, Boolean> {
 				if (getTableRow().getItem().isDefaultValue()) {
 					setGraphic(resetToOldValueButton);
 				} else {
-					setGraphic(new HBox(resetToDefaultButton, resetToOldValueButton));
+					bothButtonsBox.getChildren().setAll(resetToDefaultButton, resetToOldValueButton);
+					setGraphic(bothButtonsBox);
 				}
 			} else {
 				if (getTableRow().getItem().isDefaultValue()) {

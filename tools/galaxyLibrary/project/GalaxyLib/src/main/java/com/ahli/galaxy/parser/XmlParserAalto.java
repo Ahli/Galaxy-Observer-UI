@@ -53,7 +53,11 @@ public class XmlParserAalto extends XmlParserAbstract {
 	@Override
 	public void setConsumer(@Nullable final ParsedXmlConsumer consumer) {
 		this.consumer = consumer;
-		init();
+		if (consumer != null) {
+			init();
+		} else {
+			clear();
+		}
 	}
 	
 	@Override
@@ -74,7 +78,7 @@ public class XmlParserAalto extends XmlParserAbstract {
 		}
 		try {
 			final byte[] bytes = Files.readAllBytes(p);
-			final int offset = bytes[0] == -17 && bytes[1] == -69 && bytes[2] == -65 ? 3 : 0;
+			final int offset = bytes.length >= 3 && bytes[0] == -17 && bytes[1] == -69 && bytes[2] == -65 ? 3 : 0;
 			final AsyncXMLStreamReader<AsyncByteArrayFeeder> parser =
 					asyncInputFactory.createAsyncFor(bytes, offset, bytes.length - offset);
 			int eventType = parser.next();

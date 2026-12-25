@@ -32,22 +32,23 @@ public class RecentlyUsed {
 	
 	private void loadItems(final Path recentSaveFile) {
 		if (Files.exists(recentSaveFile)) {
-			try (final InflaterInputStream in = new InflaterInputStream(Files.newInputStream(recentSaveFile))) {
-				try (final Input input = new Input(in)) {
-					while (input.available() > 0) {
-						Path path = Path.of(kryo.readObject(input, String.class));
-						if (Files.exists(path)) {
-							recent.add(path);
-						}
+			try (final InflaterInputStream in = new InflaterInputStream(Files.newInputStream(recentSaveFile));
+			     final Input input = new Input(in)) {
+				while (input.available() > 0) {
+					Path path = Path.of(kryo.readObject(input, String.class));
+					if (Files.exists(path)) {
+						recent.add(path);
 					}
-				} catch (final KryoException e) {
-					log.error("Failed to load {} file.", recentSaveFile.getFileName(), e);
 				}
-				if (recent.isEmpty()) {
+			} catch (final KryoException | IOException e) {
+				log.error("Failed to load {} file.", recentSaveFile.getFileName(), e);
+			}
+			if (recent.isEmpty()) {
+				try {
 					Files.deleteIfExists(recentSaveFile);
+				} catch (final IOException e) {
+					log.error("Failed to delete {} file.", recentSaveFile.getFileName(), e);
 				}
-			} catch (final IOException e) {
-				log.error("Failed to delete {} file.", recentSaveFile.getFileName(), e);
 			}
 		}
 	}

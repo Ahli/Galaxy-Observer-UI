@@ -68,6 +68,6 @@ public final class JarHelper {
 					System.getProperty("user.dir"),
 					path);
 		}
-		return null;
+		throw new IllegalStateException("Could not determine jar directory from path: " + path);
 	}
 }

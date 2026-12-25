@@ -8,6 +8,7 @@ import com.ahli.hotkey_ui.application.model.TextValueDef;
 import com.ahli.hotkey_ui.application.model.TextValueDefType;
 import com.ahli.hotkey_ui.application.model.abstracts.ValueDef;
 import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.scene.control.ComboBox;
@@ -20,6 +21,15 @@ import java.util.regex.Pattern;
 @Slf4j
 public class DynamicValueDefEditingTableCell extends TableCell<ValueDef, String> {
 	private static final Pattern NUMBER_INPUT_REGEX_PATTERN = Pattern.compile("-?\\d{0,7}(?:[.]\\d{0,4})?");
+	private OptionValueDef currentOptionData;
+	private ChangeListener<Number> optionSelectionListener;
+	
+	private void updateItemNull() {
+		log.trace("update valuedef-edit table cell - null");
+		detachOptionListener();
+		setGraphic(null);
+		setText(null);
+	}
 	
 	@Override
 	protected void updateItem(final String item, final boolean empty) {
@@ -32,13 +42,16 @@ public class DynamicValueDefEditingTableCell extends TableCell<ValueDef, String>
 		}
 	}
 	
-	private void updateItemNull() {
-		log.trace("update valuedef-edit table cell - null");
-		setGraphic(null);
-		setText(null);
+	private void detachOptionListener() {
+		if (currentOptionData != null && optionSelectionListener != null) {
+			currentOptionData.getSelectedIndexProperty().removeListener(optionSelectionListener);
+			currentOptionData = null;
+			optionSelectionListener = null;
+		}
 	}
 	
 	private void updateItem(final String item) {
+		detachOptionListener();
 		final ValueDef data = getTableRow().getItem();
 		if (data instanceof TextValueDef tvd) {
 			log.trace("update valuedef-edit table cell - text - label {} - type: {}", item, tvd.getType());
@@ -102,8 +115,9 @@ public class DynamicValueDefEditingTableCell extends TableCell<ValueDef, String>
 				.selectedIndexProperty()
 				.addListener((observable, oldIndex, newIndex) -> data.setSelectedIndex(newIndex.intValue()));
 		
-		data.getSelectedIndexProperty()
-				.addListener((obs, oldIndex, newIndex) -> comboBox.getSelectionModel().select(newIndex.intValue()));
+		currentOptionData = data;
+		optionSelectionListener = (obs, oldIndex, newIndex) -> comboBox.getSelectionModel().select(newIndex.intValue());
+		data.getSelectedIndexProperty().addListener(optionSelectionListener);
 		
 		comboBox.getSelectionModel().select(data.getSelectedIndex());
 		

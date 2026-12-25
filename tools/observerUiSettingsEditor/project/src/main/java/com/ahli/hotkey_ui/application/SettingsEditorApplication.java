@@ -63,6 +63,7 @@ public class SettingsEditorApplication extends Application {
 	public static final String STORM_INTERFACE_FILE_FILTER = "*.StormInterface";
 	public static final String SC2_INTERFACE_FILE_FILTER = "*.SC2Interface";
 	
+	private final Object mpqLock = new Object();
 	private final long appStartTime = System.nanoTime();
 	/**
 	 * -- GETTER -- Returns the App's main window stage.
@@ -80,12 +81,12 @@ public class SettingsEditorApplication extends Application {
 	 * -- GETTER -- Returns the File path of the opened Document.
 	 */
 	@Getter
-	private Path openedDocPath;
+	private volatile Path openedDocPath;
 	private MpqEditorInterface mpqi;
 	private DescIndex descIndex;
 	private Path basePath;
-	private boolean hasUnsavedFileChanges;
-	private LayoutExtensionReader layoutExtReader;
+	private volatile boolean hasUnsavedFileChanges;
+	private volatile LayoutExtensionReader layoutExtReader;
 	
 	/**
 	 * Entry point of Application.
@@ -326,26 +327,28 @@ public class SettingsEditorApplication extends Application {
 	 * Saves the currently opened document.
 	 */
 	public void saveUiMpq() {
-		final long time = System.nanoTime();
-		
-		// cannot save, if not valid
-		if (isInvalidOpenedDocPath()) {
-			return;
-		}
-		
-		try {
-			if (compile()) {
-				mpqi.buildMpq(openedDocPath, false, MpqEditorCompression.BLIZZARD_SC2_HEROES, false);
+		synchronized (mpqLock) {
+			final long time = System.nanoTime();
+			
+			// cannot save, if not valid
+			if (isInvalidOpenedDocPath()) {
+				return;
 			}
-			hasUnsavedFileChanges = false;
-			updateAppTitle();
-			updateValueDefsUnchangedState();
-			log.trace("saved mpq within {}ms.", (System.nanoTime() - time) / 1_000_000);
-		} catch (final InterruptedException e) {
-			Thread.currentThread().interrupt();
-		} catch (final Exception e) {
-			log.error("Failed to save MPQ.", e);
-			showErrorAlert(e);
+			
+			try {
+				if (compile()) {
+					mpqi.buildMpq(openedDocPath, false, MpqEditorCompression.BLIZZARD_SC2_HEROES, false);
+				}
+				hasUnsavedFileChanges = false;
+				updateAppTitle();
+				updateValueDefsUnchangedState();
+				log.trace("saved mpq within {}ms.", (System.nanoTime() - time) / 1_000_000);
+			} catch (final InterruptedException e) {
+				Thread.currentThread().interrupt();
+			} catch (final Exception e) {
+				log.error("Failed to save MPQ.", e);
+				showErrorAlert(e);
+			}
 		}
 	}
 	
@@ -365,8 +368,9 @@ public class SettingsEditorApplication extends Application {
 	 * @return true if changes were present
 	 * @throws ParserConfigurationException
 	 * @throws TransformerConfigurationException
+	 * @throws IOException
 	 */
-	public boolean compile() throws ParserConfigurationException, TransformerConfigurationException {
+	public boolean compile() throws ParserConfigurationException, TransformerConfigurationException, IOException {
 		final boolean changed = layoutExtReader.updateLayoutFiles(mpqi.getCache());
 		return layoutExtReader.updateGameStrings(mpqi.getCache()) || changed;
 	}
@@ -452,73 +456,80 @@ public class SettingsEditorApplication extends Application {
 	 * @param file
 	 */
 	public void openMpqFile(final Path file) {
-		final long time = System.nanoTime();
-		if (file != null) {
-			try {
-				mpqi.extractEntireMPQ(file.toString());
-				openedDocPath = file;
-				updateAppTitle();
-				
-				final Path componentListFile = mpqi.getComponentListFile();
-				if (componentListFile == null) {
-					throw new ShowToUserException(Messages.getString("Main.OpenedFileNoComponentList"));
+		synchronized (mpqLock) {
+			final long time = System.nanoTime();
+			if (file != null) {
+				try {
+					mpqi.extractEntireMPQ(file.toString());
+					openedDocPath = file;
+					updateAppTitle();
+					
+					final Path componentListFile = mpqi.getComponentListFile();
+					if (componentListFile == null) {
+						throw new ShowToUserException(Messages.getString("Main.OpenedFileNoComponentList"));
+					}
+					
+					final boolean isNamespaceHeroes = isNameSpaceHeroes(mpqi);
+					final GameDef game = isNamespaceHeroes ? GameDef.buildHeroesGameDef() : GameDef.buildSc2GameDef();
+					
+					// load desc index from mpq
+					descIndex.setDescIndexPathAndClear(ComponentsListReaderDom.getDescIndexPath(
+							componentListFile,
+							game));
+					
+					final Path descIndexFile = mpqi.getFilePathFromMpq(descIndex.getDescIndexIntPath());
+					descIndex.addLayoutIntPath(DescIndexReader.getLayoutPathList(descIndexFile).loaded());
+					
+					Platform.runLater(tabsCtrl::clearData);
+					hasUnsavedFileChanges = false;
+					
+					// TODO rewrite with filewalker in LayoutExtensionReader accepting path
+					final List<Path> layoutFiles = listFiles(mpqi.getCache());
+					
+					layoutExtReader = new LayoutExtensionReader();
+					layoutExtReader.processLayoutFiles(layoutFiles);
+					
+					final List<TextValueDef> hotkeys = layoutExtReader.getHotkeys();
+					final List<ValueDef> settings = layoutExtReader.getSettings();
+					
+					final ChangeListener<Object> changeListener =
+							(observable, oldValue, newValue) -> notifyFileDataWasChanged();
+					
+					for (final TextValueDef valueDef : hotkeys) {
+						valueDef.addListener(changeListener);
+					}
+					for (final ValueDef valueDef : settings) {
+						valueDef.addListener(changeListener);
+					}
+					
+					Platform.runLater(() -> {
+						tabsCtrl.getHotkeysData().addAll(hotkeys);
+						tabsCtrl.getSettingsData().addAll(settings);
+						mbarCtrl.addRecent(file);
+					});
+					
+				} catch (final MpqException | ShowToUserException e) {
+					log.error("File could not be opened.", e);
+					openedDocPath = null;
+					updateAppTitle();
+					showErrorAlert(e);
+				} catch (final InterruptedException e) {
+					log.error("Opening File was interrupted.", e);
+					Thread.currentThread().interrupt();
+					openedDocPath = null;
+					updateAppTitle();
+					showExceptionAlert(e);
+				} catch (final Exception e) {
+					log.error("File could not be opened.", e);
+					openedDocPath = null;
+					updateAppTitle();
+					showExceptionAlert(e);
 				}
-				
-				final boolean isNamespaceHeroes = isNameSpaceHeroes(mpqi);
-				final GameDef game = isNamespaceHeroes ? GameDef.buildHeroesGameDef() : GameDef.buildSc2GameDef();
-				
-				// load desc index from mpq
-				descIndex.setDescIndexPathAndClear(ComponentsListReaderDom.getDescIndexPath(componentListFile, game));
-				
-				final Path descIndexFile = mpqi.getFilePathFromMpq(descIndex.getDescIndexIntPath());
-				descIndex.addLayoutIntPath(DescIndexReader.getLayoutPathList(descIndexFile).loaded());
-				
-				tabsCtrl.clearData();
-				hasUnsavedFileChanges = false;
-				
-				// TODO rewrite with filewalker in LayoutExtensionReader accepting path
-				final List<Path> layoutFiles = listFiles(mpqi.getCache());
-				
-				layoutExtReader = new LayoutExtensionReader();
-				layoutExtReader.processLayoutFiles(layoutFiles);
-				
-				final List<TextValueDef> hotkeys = layoutExtReader.getHotkeys();
-				tabsCtrl.getHotkeysData().addAll(hotkeys);
-				
-				final List<ValueDef> settings = layoutExtReader.getSettings();
-				tabsCtrl.getSettingsData().addAll(settings);
-				
-				final ChangeListener<Object> changeListener =
-						(observable, oldValue, newValue) -> notifyFileDataWasChanged();
-				
-				for (final TextValueDef valueDef : hotkeys) {
-					valueDef.addListener(changeListener);
-				}
-				for (final ValueDef valueDef : settings) {
-					valueDef.addListener(changeListener);
-				}
-				
-			} catch (final MpqException | ShowToUserException e) {
-				log.error("File could not be opened.", e);
-				openedDocPath = null;
-				updateAppTitle();
-				showErrorAlert(e);
-			} catch (final InterruptedException e) {
-				log.error("Opening File was interrupted.", e);
-				Thread.currentThread().interrupt();
-				openedDocPath = null;
-				updateAppTitle();
-				showExceptionAlert(e);
-			} catch (final Exception e) {
-				log.error("File could not be opened.", e);
-				openedDocPath = null;
-				updateAppTitle();
-				showExceptionAlert(e);
+				updateMenuBar();
+				log.trace("opened mpq within {}ms.", (System.nanoTime() - time) / 1_000_000);
+			} else {
+				log.trace("File to open was null, most likely due to 'cancel'.");
 			}
-			updateMenuBar();
-			log.trace("opened mpq within {}ms.", (System.nanoTime() - time) / 1_000_000);
-		} else {
-			log.trace("File to open was null, most likely due to 'cancel'.");
 		}
 	}
 	
@@ -573,14 +584,18 @@ public class SettingsEditorApplication extends Application {
 	 */
 	public void closeFile() {
 		if (askToSaveUnsavedChanges()) {
-			// user did not press cancel
-			openedDocPath = null;
-			mpqi.clearCacheExtractedMpq();
-			updateAppTitle();
-			updateMenuBar();
-			tabsCtrl.clearData();
-			layoutExtReader.clearData();
-			hasUnsavedFileChanges = false;
+			synchronized (mpqLock) {
+				// user did not press cancel
+				openedDocPath = null;
+				mpqi.clearCacheExtractedMpq();
+				updateAppTitle();
+				updateMenuBar();
+				tabsCtrl.clearData();
+				if (layoutExtReader != null) {
+					layoutExtReader.clearData();
+				}
+				hasUnsavedFileChanges = false;
+			}
 		}
 	}
 	
@@ -625,30 +640,49 @@ public class SettingsEditorApplication extends Application {
 		
 		final Path loadedF = getOpenedDocPath();
 		fileChooser.setInitialFileName(loadedF.getFileName().toString());
-		fileChooser.setInitialDirectory(loadedF.getParent().toFile());
+		final Path parent = loadedF.getParent();
+		if (parent != null) {
+			fileChooser.setInitialDirectory(parent.toFile());
+		}
 		
 		final File f = fileChooser.showSaveDialog(primaryStage);
 		
 		if (f != null) {
-			try {
-				compile();
-				final File parentFile = f.getParentFile();
-				if (parentFile == null) {
-					throw new IOException(String.format("Parent of File %s is null.", f));
+			new Thread(() -> {
+				final Thread curThread = Thread.currentThread();
+				curThread.setPriority(Thread.NORM_PRIORITY);
+				//noinspection DynamicRegexReplaceableByCompiledPattern
+				curThread.setName(curThread.getName().replaceFirst("Thread", "SaveAs"));
+				synchronized (mpqLock) {
+					try {
+						compile();
+						final File parentFile = f.getParentFile();
+						if (parentFile == null) {
+							throw new IOException(String.format("Parent of File %s is null.", f));
+						}
+						mpqi.buildMpq(
+								parentFile.toPath(),
+								f.getName(),
+								false,
+								MpqEditorCompression.BLIZZARD_SC2_HEROES,
+								false);
+						hasUnsavedFileChanges = false;
+						openedDocPath = f.toPath();
+						updateAppTitle();
+						updateValueDefsUnchangedState();
+					} catch (final InterruptedException e) {
+						Thread.currentThread().interrupt();
+					} catch (final IOException | ParserConfigurationException | TransformerConfigurationException |
+					               MpqException e) {
+						log.error("Error while saving", e);
+						showErrorAlert(e);
+					}
+					updateMenuBar();
 				}
-				mpqi.buildMpq(parentFile.toPath(), f.getName(), false, MpqEditorCompression.BLIZZARD_SC2_HEROES, false);
-				hasUnsavedFileChanges = false;
-				openedDocPath = f.toPath();
-				updateAppTitle();
-			} catch (final InterruptedException e) {
-				Thread.currentThread().interrupt();
-			} catch (final IOException | ParserConfigurationException | TransformerConfigurationException |
-			               MpqException e) {
-				log.error("Error while saving", e);
-				showErrorAlert(e);
-			}
+			}).start();
+		} else {
+			updateMenuBar();
 		}
-		updateMenuBar();
 	}
 	
 	/**

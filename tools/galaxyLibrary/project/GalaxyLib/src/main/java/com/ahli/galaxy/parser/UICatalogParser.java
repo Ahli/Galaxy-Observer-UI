@@ -552,12 +552,10 @@ public class UICatalogParser implements ParsedXmlConsumer {
 					// recursively copy template (attrValues.get(i))'s attributes into existing frame (= newElem)
 					applyTemplateElementToElement(attrValues.get(i), newElem);
 				} else {
-					if (curExtTemplate != null) {
-						log.error(
-								"ERROR: attempting to edit '{}' within the locked layout file '{}'",
-								newElem.getName(),
-								curExtTemplate.getFileName());
-					}
+					log.error(
+							"ERROR: attempting to edit '{}' within the locked layout file '{}'",
+							newElem.getName(),
+							curExtTemplate.getFileName());
 				}
 			} else {
 				// create from template (actions may use template= and need to be ignored)
@@ -922,23 +920,24 @@ public class UICatalogParser implements ParsedXmlConsumer {
 				if (!mapping.left().equalsIgnoreCase(fileName)) {
 					continue;
 				}
-				String replacedFileName = mapping.right() + "/" + newPath;
+				final String targetFileName = mapping.right();
+				final String replacedPath = targetFileName + "/" + newPath;
 				
 				var templateInstance = findTemplateFromList(
-						catalog.getTemplatesByFileName(replacedFileName),
-						replacedFileName,
-						newPath);
+						catalog.getTemplatesByFileName(targetFileName),
+						targetFileName,
+						replacedPath);
 				if (templateInstance != null) {
-					log.info("Found template of edited! {}", templateInstance);
+					log.trace("Found template of edited in templates! {}", templateInstance);
 					return templateInstance;
 				}
 				
 				templateInstance = findTemplateFromList(
-						catalog.getBlizzOnlyTemplatesByFileName(replacedFileName),
-						replacedFileName,
-						newPath);
+						catalog.getBlizzOnlyTemplatesByFileName(targetFileName),
+						targetFileName,
+						replacedPath);
 				if (templateInstance != null) {
-					log.info("Found template of edited! {}", templateInstance);
+					log.trace("Found template of edited in blizzOnly! {}", templateInstance);
 					return templateInstance;
 				}
 				

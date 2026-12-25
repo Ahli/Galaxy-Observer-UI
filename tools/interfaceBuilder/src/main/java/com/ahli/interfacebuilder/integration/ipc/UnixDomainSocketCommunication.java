@@ -54,15 +54,16 @@ public class UnixDomainSocketCommunication implements IpcCommunication {
 			log.info("Sending: {}", command);
 			
 			sendMessage(clientChannel, command);
+			clientChannel.shutdownOutput();
 			
 			final ByteBuffer byteBuffer = ByteBuffer.allocate(16194);
+			final CharBuffer charBuffer = CharBuffer.allocate(1024);
+			final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
 			while (clientChannel.isConnected()) {
 				final int bytesRead = clientChannel.read(byteBuffer);
 				if (bytesRead > 0) {
 					byteBuffer.flip();
 					
-					final CharBuffer charBuffer = CharBuffer.allocate(1024);
-					final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
 					final StringBuilder stringBuilder = new StringBuilder(byteBuffer.limit());
 					CoderResult decodeResult;
 					do {
@@ -80,10 +81,30 @@ public class UnixDomainSocketCommunication implements IpcCommunication {
 						}
 					}
 					
-					byteBuffer.clear();
+					byteBuffer.compact();
 				} else {
 					// end at end of stream signal
 					if (bytesRead == -1) {
+						byteBuffer.flip();
+						final StringBuilder stringBuilder = new StringBuilder();
+						CoderResult decodeResult;
+						do {
+							charBuffer.clear();
+							decodeResult = decoder.decode(byteBuffer, charBuffer, true);
+							charBuffer.flip();
+							stringBuilder.append(charBuffer);
+						} while (decodeResult == CoderResult.OVERFLOW);
+						do {
+							charBuffer.clear();
+							decodeResult = decoder.flush(charBuffer);
+							charBuffer.flip();
+							stringBuilder.append(charBuffer);
+						} while (decodeResult == CoderResult.OVERFLOW);
+						for (final String line : stringBuilder.toString().lines().toList()) {
+							if (!line.startsWith("#BYE")) {
+								log.info(line);
+							}
+						}
 						return true;
 					}
 				}
@@ -218,28 +239,56 @@ public class UnixDomainSocketCommunication implements IpcCommunication {
 		
 		private static Optional<String> readMessageFromSocket(final SocketChannel channel) throws IOException {
 			final ByteBuffer byteBuffer = ByteBuffer.allocate(1024);
-			final boolean eof = channel.read(byteBuffer) == -1;
-			if (eof) {
+			final CharBuffer charBuffer = CharBuffer.allocate(1024);
+			final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
+			final StringBuilder stringBuilder = new StringBuilder(1024);
+			boolean readAny = false;
+			while (true) {
+				final int bytesRead = channel.read(byteBuffer);
+				if (bytesRead == -1) {
+					break;
+				}
+				if (bytesRead == 0) {
+					continue;
+				}
+				readAny = true;
+				byteBuffer.flip();
+				CoderResult decodeResult;
+				do {
+					charBuffer.clear();
+					decodeResult = decoder.decode(byteBuffer, charBuffer, false);
+					charBuffer.flip();
+					stringBuilder.append(charBuffer);
+				} while (decodeResult == CoderResult.OVERFLOW);
+				byteBuffer.compact();
+			}
+			if (!readAny) {
 				return Optional.empty();
 			}
 			byteBuffer.flip();
-			
-			final CharBuffer charBuffer = CharBuffer.allocate(1024);
-			final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder();
-			final StringBuilder stringBuilder = new StringBuilder(byteBuffer.limit());
 			CoderResult decodeResult;
 			do {
 				charBuffer.clear();
-				decodeResult = decoder.decode(byteBuffer, charBuffer, false);
+				decodeResult = decoder.decode(byteBuffer, charBuffer, true);
 				charBuffer.flip();
 				stringBuilder.append(charBuffer);
 			} while (decodeResult == CoderResult.OVERFLOW);
-			
+			do {
+				charBuffer.clear();
+				decodeResult = decoder.flush(charBuffer);
+				charBuffer.flip();
+				stringBuilder.append(charBuffer);
+			} while (decodeResult == CoderResult.OVERFLOW);
 			return Optional.of(stringBuilder.toString());
 		}
 		
 		private void handleReceivedMessage(final String message) {
 			log.info("received message from client: {}", message);
+			if (message.length() < 2 || !message.startsWith("[") || !message.endsWith("]")) {
+				log.warn("Ignoring malformed IPC message: {}", message);
+				InterProcessCommunicationAppender.sendTerminationSignal();
+				return;
+			}
 			final String[] params = COMMA_SEPARATED_REGEX_PATTERN.split(message.substring(1, message.length() - 1));
 			executeCommand(params);
 		}

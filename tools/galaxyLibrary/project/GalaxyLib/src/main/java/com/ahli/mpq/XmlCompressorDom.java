@@ -40,7 +40,6 @@ import java.util.Locale;
 public final class XmlCompressorDom {
 	private static final String AHLI_SETTING = "@setting";
 	private static final String AHLI_HOTKEY = "@hotkey";
-	private static final String ANY_TAGNAME = "*";
 	
 	private XmlCompressorDom() {
 		// no instances allowed
@@ -76,29 +75,25 @@ public final class XmlCompressorDom {
 	 * @param ignoreCount
 	 */
 	private static void removeCommentsInChildNodes(final NodeList childNodes, int ignoreCount) {
-		for (int i = 0, len = childNodes.getLength(); i < len; ++i) {
+		int i = 0;
+		while (i < childNodes.getLength()) {
 			final Node curNode = childNodes.item(i);
-			// curNode can be null because items might have been removed while looping; getLength checks every loop are too costly
-			if (curNode != null) {
-				if (curNode.getNodeType() == Node.COMMENT_NODE) {
-					if (ignoreCount <= 0) {
-						
-						// keep hotkeys/settings definition alive
-						final Comment comment = (Comment) curNode;
-						final String text = comment.getData().trim().toLowerCase(Locale.ENGLISH);
-						if (!text.contains(AHLI_HOTKEY) && !text.contains(AHLI_SETTING)) {
-							
-							curNode.getParentNode().removeChild(curNode);
-							
-						}
-						
-					} else {
-						--ignoreCount;
+			if (curNode.getNodeType() == Node.COMMENT_NODE) {
+				if (ignoreCount <= 0) {
+					// keep hotkeys/settings definition alive
+					final Comment comment = (Comment) curNode;
+					final String text = comment.getData().trim().toLowerCase(Locale.ENGLISH);
+					if (!text.contains(AHLI_HOTKEY) && !text.contains(AHLI_SETTING)) {
+						curNode.getParentNode().removeChild(curNode);
+						continue;
 					}
 				} else {
-					removeCommentsInChildNodes(curNode.getChildNodes(), ignoreCount);
+					--ignoreCount;
 				}
+			} else {
+				removeCommentsInChildNodes(curNode.getChildNodes(), ignoreCount);
 			}
+			++i;
 		}
 	}
 	
@@ -156,17 +151,11 @@ public final class XmlCompressorDom {
 				return FileVisitResult.CONTINUE;
 			}
 			
-			// process all nodes
-			final NodeList nodes = doc.getElementsByTagName(ANY_TAGNAME);
-			for (int i = 0, len = nodes.getLength(); i < len; ++i) {
-				final Node curNode = nodes.item(i);
-				
-				// remove whitespace
-				trimWhitespace(curNode);
-			}
+			final Element elem = doc.getDocumentElement();
+			// remove whitespace
+			trimWhitespace(elem);
 			
 			// remove comment nodes except first one
-			final Element elem = doc.getDocumentElement();
 			final NodeList childNodes = elem.getChildNodes();
 			removeCommentsInChildNodes(childNodes, ignoreCommentCountPerFile);
 			

@@ -61,14 +61,12 @@ final class LayoutFileUpdater extends SimpleFileVisitor<Path> {
 			final Node curNode = childNodes.item(i);
 			
 			if (curNode.getNodeType() == Node.ELEMENT_NODE) {
-				
 				final String nodeName = curNode.getNodeName().toLowerCase(Locale.ROOT);
 				if (nodeName.equals(CONSTANT)) {
 					modifyConstant(curNode, hotkeys, settings);
+				} else {
+					modifyConstants(curNode.getChildNodes(), hotkeys, settings);
 				}
-				
-			} else {
-				readConstants(curNode.getChildNodes(), hotkeys, settings);
 			}
 		}
 	}
@@ -88,14 +86,12 @@ final class LayoutFileUpdater extends SimpleFileVisitor<Path> {
 			final Node curNode = childNodes.item(i);
 			
 			if (curNode.getNodeType() == Node.ELEMENT_NODE) {
-				
 				final String nodeName = curNode.getNodeName().toLowerCase(Locale.ROOT);
 				if (nodeName.equals(CONSTANT)) {
 					processConstant(curNode, hotkeys, settings);
+				} else {
+					readConstants(curNode.getChildNodes(), hotkeys, settings);
 				}
-				
-			} else {
-				readConstants(curNode.getChildNodes(), hotkeys, settings);
 			}
 		}
 	}
@@ -136,27 +132,33 @@ final class LayoutFileUpdater extends SimpleFileVisitor<Path> {
 			final String val,
 			final List<TextValueDef> hotkeys,
 			final List<ValueDef> settings) {
+		final ValueDef item = findValueDefByName(name, hotkeys, settings);
+		if (item instanceof TextValueDef tvd) {
+			tvd.setValue(val);
+			tvd.setOldValue(val);
+		} else if (item instanceof OptionValueDef ovd) {
+			ovd.setSelectedValue(val);
+			ovd.setOldSelectedValue(val);
+		} else {
+			log.debug("no ValueDef found with name: {}", name);
+		}
+	}
+	
+	private static ValueDef findValueDefByName(
+			final String name,
+			final List<TextValueDef> hotkeys,
+			final List<ValueDef> settings) {
 		for (final TextValueDef item : hotkeys) {
 			if (item.getId().equalsIgnoreCase(name)) {
-				item.setValue(val);
-				item.setOldValue(val);
-				return;
+				return item;
 			}
 		}
 		for (final ValueDef item : settings) {
 			if (item.getId().equalsIgnoreCase(name)) {
-				if (item instanceof TextValueDef tvd) {
-					tvd.setValue(val);
-					tvd.setOldValue(val);
-					return;
-				} else if (item instanceof OptionValueDef ovd) {
-					ovd.setSelectedValue(val);
-					ovd.setOldSelectedValue(val);
-					return;
-				}
+				return item;
 			}
 		}
-		log.debug("no ValueDef found with name: {}", name);
+		return null;
 	}
 	
 	/**
@@ -176,25 +178,12 @@ final class LayoutFileUpdater extends SimpleFileVisitor<Path> {
 			final Node valAttrNode = XmlDomHelper.getNamedItemIgnoringCase(node.getAttributes(), VAL);
 			if (valAttrNode != null) {
 				final String val = valAttrNode.getNodeValue();
-				
-				for (final TextValueDef item : hotkeys) {
-					if (item.getId().equalsIgnoreCase(name)) {
-						final String itemVal = item.getValue();
-						if (!Objects.equals(itemVal, val)) {
-							log.debug("updating hotkey constant: '{}' with val: '{}' from '{}'", name, itemVal, val);
-							valAttrNode.setNodeValue(itemVal);
-						}
-						return;
-					}
-				}
-				for (final ValueDef item : settings) {
-					if (item.getId().equalsIgnoreCase(name)) {
-						final String itemVal = item.getValue();
-						if (!Objects.equals(itemVal, val)) {
-							log.debug("updating setting constant: '{}' with val: '{}' from '{}'", name, itemVal, val);
-							valAttrNode.setNodeValue(itemVal);
-						}
-						return;
+				final ValueDef item = findValueDefByName(name, hotkeys, settings);
+				if (item != null) {
+					final String itemVal = item.getValue();
+					if (!Objects.equals(itemVal, val)) {
+						log.debug("updating constant: '{}' with val: '{}' from '{}'", name, itemVal, val);
+						valAttrNode.setNodeValue(itemVal);
 					}
 				}
 			} else {
@@ -241,6 +230,7 @@ final class LayoutFileUpdater extends SimpleFileVisitor<Path> {
 					transformer.transform(new DOMSource(doc), new StreamResult(file.toFile()));
 				} catch (final TransformerException e) {
 					log.error("Transforming to generate XML file failed.", e);
+					throw new IOException("Transforming to generate XML file failed.", e);
 				}
 			}
 		}

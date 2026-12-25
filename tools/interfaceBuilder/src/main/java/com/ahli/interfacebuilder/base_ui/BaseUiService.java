@@ -134,8 +134,14 @@ public class BaseUiService {
 		
 		final int[] versionBaseUi = baseUiInfo.version();
 		boolean isUpToDate = true;
-		for (int i = 0; i < versionExe.length && isUpToDate; ++i) {
-			isUpToDate = versionExe[i] <= versionBaseUi[i];
+		for (int i = 0; i < versionExe.length; ++i) {
+			if (i >= versionBaseUi.length || versionExe[i] > versionBaseUi[i]) {
+				isUpToDate = false;
+				break;
+			}
+			if (versionExe[i] < versionBaseUi[i]) {
+				break;
+			}
 		}
 		if (log.isTraceEnabled()) {
 			log.trace(
