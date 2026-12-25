@@ -197,6 +197,9 @@ public class BaseUiService {
 						log.trace("found FileVersion={}", value);
 						
 						final String[] parts = value.split("\\.");
+						if (parts.length != 4) {
+							throw new IllegalStateException("Version has wrong format: " + value);
+						}
 						final int[] versions = new int[4];
 						for (int k = 0; k < 4; ++k) {
 							versions[k] = Integer.parseInt(parts[k]);
@@ -371,7 +374,7 @@ public class BaseUiService {
 					try {
 						final int[] version = getVersion(game.getGameDef(), isPtr);
 						if (version != null) {
-							discCacheService.put(uiCatalog, gameName, isPtr, getVersion(game.getGameDef(), isPtr));
+							discCacheService.put(uiCatalog, gameName, isPtr, version);
 						}
 					} catch (final IOException e) {
 						log.error("ERROR when creating cache file of UI", e);
@@ -412,7 +415,7 @@ public class BaseUiService {
 		} catch (final NoSuchFileException e) {
 			log.trace("No cache exists for {}", gameDef.name(), e);
 		} catch (final IOException e) {
-			log.info("Failed to check cache status of {}}:", gameDef.name(), e);
+			log.info("Failed to check cache status of {}:", gameDef.name(), e);
 		}
 		return false;
 	}

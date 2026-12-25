@@ -81,6 +81,11 @@ public class UnixDomainSocketCommunication implements IpcCommunication {
 					}
 					
 					byteBuffer.clear();
+				} else {
+					// end at end of stream signal
+					if (bytesRead == -1) {
+						return true;
+					}
 				}
 			}
 		} catch (final IOException e) {

@@ -359,8 +359,10 @@ public class RandomCompressionMiner {
 	private static MpqEditorCompressionRuleMask getDefaultRule(final Path path, final Path sourceDir) {
 		final var rule = new MpqEditorCompressionRuleMask(getFileMask(path, sourceDir));
 		rule.setSingleUnit(true).setCompress(true);
-		if (path.endsWith(OGG) || path.endsWith(OGV) || path.endsWith(WAV) || path.endsWith(TXT) ||
-				path.endsWith(SWF) || path.endsWith(TTF) || path.endsWith(OTF) || path.endsWith(M_3)) {
+		var pathLowercase = path.getFileName().toString().toLowerCase();
+		if (pathLowercase.endsWith(OGG) || pathLowercase.endsWith(OGV) || pathLowercase.endsWith(WAV) ||
+				pathLowercase.endsWith(TXT) || pathLowercase.endsWith(SWF) || pathLowercase.endsWith(TTF) ||
+				pathLowercase.endsWith(OTF) || pathLowercase.endsWith(M_3)) {
 			rule.setCompressionMethod(MpqEditorCompressionRuleMethod.ZLIB);
 		} else {
 			rule.setCompressionMethod(MpqEditorCompressionRuleMethod.BZIP2);

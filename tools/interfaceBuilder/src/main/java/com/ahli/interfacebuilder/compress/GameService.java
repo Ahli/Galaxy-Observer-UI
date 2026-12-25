@@ -71,7 +71,7 @@ public class GameService {
 		final SettingsIniInterface iniSettings = configService.getIniSettings();
 		
 		if (GameDef.isSc2(gameDef)) {
-			return iniSettings.getSc2Path();
+			return isPtr ? iniSettings.getSc2Path() : iniSettings.getSc2PtrPath();
 		}
 		if (GameDef.isHeroes(gameDef)) {
 			return isPtr ? iniSettings.getHeroesPtrPath() : iniSettings.getHeroesPath();

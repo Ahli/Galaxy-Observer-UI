@@ -364,15 +364,10 @@ public class MpqBuilderService {
 				// sleep and hope the file gets released soon
 				Thread.sleep(500);
 			} catch (final IOException e) {
-				final String msg = "Unable to copy directory";
+				final String msg = "Unable to copy directory to: " + cache;
 				log.error(msg, e);
+				throw new IOException(msg);
 			}
-		}
-		if (copyAttempts > 100) {
-			// copy keeps failing -> abort
-			final String msg = "Failed to copy files to: " + cache;
-			log.error(msg);
-			throw new IOException(msg);
 		}
 		
 		final Path componentListFile = mpqi.getComponentListFile();
